@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title id="page-title">RoboCrafto — Alpha 2.0.0</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background:#000; font-family: 'Segoe UI', Arial, sans-serif;
+    overscroll-behavior: none; touch-action: none; -webkit-user-select:none; user-select:none; }
+  canvas { display: block; touch-action: none; }
+
+  #blocker {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 40%, #3a6ea5 0%, #1a2f47 70%, #0c1622 100%);
+    display: flex; align-items: center; justify-content: flex-start; flex-direction: column;
+    color: #eef6ff; z-index: 20; cursor: pointer;
+    text-align: center; overflow-y: auto; padding: 32px 0 40px;
+  }
+  #blocker h1 {
+    font-size: 64px; margin: 0; letter-spacing: 2px;
+    color: #7CFC00;
+    text-shadow: 4px 4px 0 #2d5a00, 8px 8px 0 rgba(0,0,0,0.35);
+    font-family: 'Courier New', monospace;
+    font-weight: 900;
+  }
+  #blocker p.tag { color: #cfe6ff; margin: 6px 0 20px; font-size: 15px; opacity: 0.85; }
+  #blocker .version {
+    display: inline-block; margin: 8px 0 2px; font-size: 13px; letter-spacing: 2px;
+    color: #12310a; background: #7CFC00; padding: 2px 10px; border-radius: 3px;
+    font-family: 'Courier New', monospace; font-weight: bold;
+  }
+  #blocker .btn {
+    background: #7CFC00; color: #12310a; font-weight: bold; font-size: 18px;
+    padding: 14px 34px; border-radius: 4px; border: 3px solid #2d5a00;
+    box-shadow: 0 4px 0 #2d5a00;
+  }
+  #blocker .btn.secondary {
+    background: transparent; color: #eef6ff; font-size: 14px; font-weight: normal;
+    padding: 9px 20px; border: 2px solid rgba(255,255,255,0.4); box-shadow: none;
+    margin-top: 12px; border-radius: 4px;
+  }
+  #blocker .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top: 12px; }
+  .mode-btn { cursor: pointer; }
+  .mode-btn.active { background: rgba(124,252,0,0.22); border-color: #7CFC00; color:#eafff0; }
+
+  #health-bar {
+    position: absolute; top: 48px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: none; gap: 3px; pointer-events: none;
+  }
+  #health-bar .heart { font-size: 20px; text-shadow: 1px 1px 2px #000; }
+  #health-bar .heart.empty { opacity: 0.28; }
+
+  #death-overlay {
+    position: absolute; inset: 0; z-index: 25; display: none;
+    background: rgba(90,0,0,0.55); align-items: center; justify-content: center;
+    flex-direction: column; color: #fff; text-align: center; font-family: 'Courier New', monospace;
+  }
+  #death-overlay h2 { font-size: 40px; margin: 0 0 14px; letter-spacing: 2px; }
+  #death-overlay .btn { margin-top: 10px; }
+  #blocker .rules {
+    margin-top: 28px; font-size: 13px; color: #b9d4ee; line-height: 1.9;
+    text-align: left; background: rgba(0,0,0,0.25); padding: 16px 22px; border-radius: 6px;
+    max-width: 90vw;
+  }
+  #blocker .rules b { color: #fff; }
+
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; width: 18px; height: 18px;
+    transform: translate(-50%, -50%); z-index: 10; pointer-events: none; display: none;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255,255,255,0.85);
+  }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { top: 0; left: 8px; width: 2px; height: 18px; }
+
+  #palette {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 6px; z-index: 10; background: rgba(20,20,20,0.55);
+    padding: 8px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.15);
+    max-width: 94vw; overflow-x: auto; overflow-y: hidden;
+  }
+  .slot {
+    width: 46px; height: 46px; border-radius: 3px; border: 2px solid rgba(0,0,0,0.4);
+    position: relative; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.15);
+  }
+  .slot.selected { border-color: #fff; box-shadow: 0 0 0 2px #fff, inset 0 0 8px rgba(255,255,255,0.4); transform: translateY(-4px); }
+  .slot .key { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #fff; text-shadow: 1px 1px 1px #000; }
+
+  #hint {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 13px; background: rgba(0,0,0,0.4); padding: 6px 14px;
+    border-radius: 5px; z-index: 10; display: none; text-shadow: 1px 1px 1px #000;
+  }
+  #door-label {
+    position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%);
+    color: #bdfff0; font-size: 16px; font-weight: bold; letter-spacing: 1px;
+    background: rgba(0,0,0,0.45); padding: 5px 16px; border-radius: 5px;
+    z-index: 10; display: none; text-shadow: 1px 1px 2px #000;
+    border: 1px solid rgba(189,255,240,0.5);
+  }
+  #logo-tag {
+    position:absolute; top:10px; left:14px; color:#fff; font-size:13px; z-index:10;
+    display:none; background: rgba(0,0,0,0.4); padding: 5px 10px; border-radius: 5px;
+    font-family: 'Courier New', monospace; letter-spacing: 1px;
+  }
+  #fly-indicator {
+    position: absolute; top: 10px; right: 14px; color: #fff; font-size: 12px; z-index: 10;
+    display: none; background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 5px;
+    font-family: 'Courier New', monospace; letter-spacing: 1px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.25); user-select: none;
+  }
+  #fly-indicator.active { color: #bdfff0; border-color: rgba(189,255,240,0.5); }
+  #menu-btn {
+    position: absolute; top: 54px; right: 14px; color: #fff; font-size: 12px; z-index: 10;
+    display: none; background: rgba(0,0,0,0.45); padding: 6px 12px; border-radius: 5px;
+    font-family: 'Courier New', monospace; letter-spacing: 1px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.25); user-select: none;
+  }
+
+  /* ---- Touch controls (mobile) ---- */
+  #joystick-zone {
+    position: absolute; left: 22px; bottom: 22px; width: 116px; height: 116px;
+    border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+    z-index: 12; display: none; touch-action: none;
+  }
+  #joystick-stick {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+    border-radius: 50%; background: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.8);
+  }
+  .action-btn {
+    position: absolute; border-radius: 50%; z-index: 12; display: none;
+    background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.5);
+    color: #fff; font-size: 22px; align-items: center; justify-content: center;
+    touch-action: none; -webkit-touch-callout: none;
+  }
+  .action-btn:active { background: rgba(255,255,255,0.35); }
+  #btn-place { right: 20px; bottom: 20px; width: 66px; height: 66px; }
+  #btn-break { right: 96px; bottom: 20px; width: 66px; height: 66px; }
+  #btn-up    { right: 20px; bottom: 98px;  width: 54px; height: 54px; font-size: 18px; }
+  #btn-down  { right: 20px; bottom: 158px; width: 54px; height: 54px; font-size: 18px; }
+
+  @media (pointer: coarse) {
+    #palette { top: 64px; bottom: auto; left: 10px; transform: none; max-width: calc(100vw - 160px); }
+    .slot { width: 38px; height: 38px; }
+    #hint { font-size: 11px; padding: 5px 10px; max-width: 78vw; }
+  }
+
+  #rotate-overlay {
+    position: fixed; inset: 0; z-index: 999; display: none; cursor: pointer;
+    background: #0c1622; color: #eef6ff; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    font-family: 'Courier New', monospace;
+  }
+  #rotate-overlay .icon { font-size: 56px; margin-bottom: 14px; animation: rotate-hint 1.6s ease-in-out infinite; }
+  #rotate-overlay p { margin: 0; font-size: 16px; letter-spacing: 1px; padding: 0 20px; }
+  #rotate-overlay .tap-hint { margin-top: 18px; font-size: 13px; opacity: 0.75; }
+  @keyframes rotate-hint {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(90deg); }
+  }
+  /* Only ever covers the screen if a JS-controlled ".show" class is present — this way
+     dismissing it (or starting the game) can permanently clear it instead of the raw
+     media query silently re-blocking every tap the instant the phone is held upright. */
+  @media (pointer: coarse) and (orientation: portrait) {
+    #rotate-overlay.show { display: flex; }
+  }
+
+  /* ---- Settings modal ---- */
+  #settings-overlay {
+    position: absolute; inset: 0; z-index: 30; display: none;
+    background: rgba(5,10,18,0.72); align-items: center; justify-content: center;
+  }
+  #settings-card {
+    background: linear-gradient(180deg, #1a2f47 0%, #0f1c2c 100%);
+    border: 2px solid rgba(124,252,0,0.4); border-radius: 8px;
+    padding: 22px 26px 18px; width: min(440px, 88vw); max-height: 84vh; overflow-y: auto;
+    color: #eef6ff; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  #settings-card h2 { margin: 0 0 14px; color: #7CFC00; font-family:'Courier New',monospace; letter-spacing:1px; font-size: 20px; }
+  .s-tabs { display:flex; gap:6px; margin-bottom: 16px; }
+  .s-tab {
+    flex:1; text-align:center; padding: 8px 4px; font-size: 13px; border-radius: 4px;
+    background: rgba(255,255,255,0.06); cursor:pointer; border: 1px solid rgba(255,255,255,0.15);
+  }
+  .s-tab.active { background: rgba(124,252,0,0.18); border-color: #7CFC00; color:#bdfff0; }
+  .s-panel label { display:block; font-size: 13px; color:#cfe6ff; margin: 12px 0 6px; }
+  .s-options { display:flex; gap:8px; flex-wrap:wrap; }
+  .s-options button {
+    flex:1; min-width: 80px; padding: 10px 8px; font-size: 13px; border-radius: 4px;
+    border: 2px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.05); color:#eef6ff; cursor:pointer;
+  }
+  .s-options button.active { background:#7CFC00; color:#12310a; border-color:#2d5a00; font-weight:bold; }
+  .s-panel input[type=range] { width: 100%; }
+  #settings-card .close-row { margin-top: 18px; text-align:center; }
+  #settings-card .close-row .btn { display:inline-block; }
+</style>
+</head>
+<body>
+
+<div id="rotate-overlay" class="show">
+  <div class="icon">📱</div>
+  <p id="rotate-text">RoboCrafto yatay modda oynanır<br>lütfen cihazını çevir</p>
+  <p class="tap-hint" id="rotate-tap-hint">(dikey modda devam etmek için buraya dokun)</p>
+</div>
+
+<div id="blocker">
+  <h1>RoboCrafto</h1>
+  <div class="version" id="version-tag">ALPHA 2.0.0</div>
+  <p class="tag" id="tagline">basit bir küp dünyası &mdash; sadece inşa et</p>
+  <div class="row" id="mode-row">
+    <div class="btn secondary mode-btn active" id="mode-creative-btn" data-mode="creative">🎨 Yaratıcı</div>
+    <div class="btn secondary mode-btn" id="mode-survival-btn" data-mode="survival">❤ Hayatta Kalma</div>
+  </div>
+  <div class="btn" id="start-btn">Oyuna Başla</div>
+  <div class="row">
+    <div class="btn secondary" id="fullscreen-btn">⛶ Tam Ekran</div>
+    <div class="btn secondary" id="settings-btn">⚙ Ayarlar</div>
+  </div>
+  <div class="row">
+    <div class="btn secondary" id="touch-force-btn">📱 Dokunmatik Kontroller</div>
+  </div>
+  <div class="row">
+    <div class="btn secondary" id="export-btn">💾 Dünyayı Kaydet</div>
+    <div class="btn secondary" id="import-btn">📂 Dünya Yükle</div>
+  </div>
+  <input type="file" id="import-file" accept=".rcw,application/json" style="display:none">
+  <div class="rules" id="rules">
+    <div><b>Fare</b> — etrafına bak</div>
+    <div><b>W A S D</b> — hareket et</div>
+    <div><b>Boşluk / Shift</b> — yukarı / aşağı uç (uçuş açıkken)</div>
+    <div><b>F</b> — uçuşu aç / kapat &nbsp; | &nbsp; uçuş kapalıyken <b>Boşluk</b> zıplatır</div>
+    <div><b>Sol tık</b> — blok kır &nbsp; | &nbsp; <b>Sağ tık</b> — blok koy</div>
+    <div><b>1-9, 0</b> — blok türü seç &nbsp; | &nbsp; <b>[ ]</b> ile döngüsel seç &nbsp; | &nbsp; <b>ESC</b> — çık / ayarlar</div>
+    <div>Kapıyı <b>sağ tık</b> ile aç / kapat</div>
+    <div><b>Merdiven</b> bloklarına yürüyerek tırmanabilirsin</div>
+  </div>
+</div>
+
+<div id="settings-overlay">
+  <div id="settings-card">
+    <h2 id="settings-title">Ayarlar</h2>
+    <div class="s-tabs">
+      <div class="s-tab active" data-tab="graphics" id="tab-graphics">Grafik</div>
+      <div class="s-tab" data-tab="gameplay" id="tab-gameplay">Oynanış</div>
+      <div class="s-tab" data-tab="language" id="tab-language">Dil</div>
+    </div>
+    <div class="s-panel" id="panel-graphics">
+      <label id="label-quality">Görüntü Kalitesi</label>
+      <div class="s-options" id="quality-options">
+        <button data-q="good">İyi</button>
+        <button data-q="nice">Hoş</button>
+        <button data-q="best">Mükemmel</button>
+      </div>
+    </div>
+    <div class="s-panel" id="panel-gameplay" style="display:none">
+      <label><span id="label-sens-text">Bakış Hassasiyeti</span>: <span id="sens-val">1.0x</span></label>
+      <input type="range" id="sens-slider" min="0.4" max="2.2" step="0.1" value="1">
+      <label><span id="label-speed-text">Yürüme Hızı</span>: <span id="speed-val">1.0x</span></label>
+      <input type="range" id="speed-slider" min="0.5" max="2" step="0.1" value="1">
+    </div>
+    <div class="s-panel" id="panel-language" style="display:none">
+      <div class="s-options" id="lang-options"></div>
+    </div>
+    <div class="close-row"><div class="btn secondary" id="settings-close">Kapat</div></div>
+  </div>
+</div>
+
+<div id="crosshair"></div>
+<div id="health-bar"></div>
+<div id="death-overlay">
+  <h2 id="death-title">ÖLDÜN</h2>
+  <div class="btn" id="respawn-btn">Yeniden Doğ</div>
+</div>
+<div id="door-label">KAPI AÇIK</div>
+<div id="hint">RoboCrafto &mdash; amaç yok, sadece inşa et. (ESC ile çık)</div>
+<div id="logo-tag">ROBOCRAFTO <span style="opacity:0.7">· Alpha 2.0.0</span></div>
+<div id="fly-indicator" title="Uçuşu aç/kapat (F)">UÇUŞ: AÇIK</div>
+<div id="menu-btn">☰ MENÜ</div>
+<div id="palette"></div>
+
+<div id="joystick-zone"><div id="joystick-stick"></div></div>
+<div id="btn-up" class="action-btn">▲</div>
+<div id="btn-down" class="action-btn">▼</div>
+<div id="btn-break" class="action-btn">⛏</div>
+<div id="btn-place" class="action-btn">🧱</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+
+const GAME_VERSION = 'Alpha 2.0.0';
+
+// ---------- Localization ----------
+const LANG_LABELS = {
+  'tr-TR': 'Türkçe (Türkiye)',
+  'tr-AZ': 'Türkçe (Azərbaycan)',
+  'en-US': 'English (US)',
+  'en-GB': 'English (UK)'
+};
+
+const STRINGS = {
+  'tr-TR': {
+    tagline: 'basit bir küp dünyası — sadece inşa et',
+    start: 'Oyuna Başla',
+    fullscreen: '⛶ Tam Ekran',
+    fullscreenExit: '⛶ Tam Ekrandan Çık',
+    settingsBtn: '⚙ Ayarlar',
+    exportBtn: '💾 Dünyayı Kaydet',
+    touchControlsBtn: '📱 Dokunmatik Kontroller',
+    importBtn: '📂 Dünya Yükle',
+    rulesDesktop: [
+      '<b>Fare</b> — etrafına bak',
+      '<b>W A S D</b> — hareket et',
+      '<b>Boşluk / Shift</b> — yukarı / aşağı uç (uçuş açıkken)',
+      '<b>F</b> — uçuşu aç / kapat &nbsp;|&nbsp; uçuş kapalıyken <b>Boşluk</b> zıplatır',
+      '<b>Sol tık</b> — blok kır &nbsp;|&nbsp; <b>Sağ tık</b> — blok koy',
+      '<b>1-9, 0</b> — blok türü seç &nbsp;|&nbsp; <b>[ ]</b> ile döngüsel seç &nbsp;|&nbsp; <b>ESC</b> — çık / ayarlar',
+      'Kapıyı <b>sağ tık</b> ile aç / kapat &nbsp;|&nbsp; bitişik iki kapı birlikte açılır',
+      '<b>Merdiven</b> bloklarına yürüyerek tırmanabilirsin',
+      '<b>Hayatta Kalma</b> modunda yüksekten düşmek can kaybettirir'
+    ],
+    rulesMobile: [
+      '<b>Sol alt çubuk</b> — hareket et',
+      '<b>Ekranı kaydır</b> — etrafına bak',
+      '<b>▲ / ▼</b> — yukarı / aşağı uç (uçuş açıkken)',
+      'Sağ üstteki <b>UÇUŞ</b> etiketine dokunarak uçuşu aç/kapat',
+      'Uçuş kapalıyken <b>▲</b> zıplatır',
+      '<b>⛏</b> — blok kır &nbsp;|&nbsp; <b>🧱</b> — blok koy',
+      'Üstteki paletten <b>blok türü</b> seç (Kapı ve Merdiven dahil)',
+      '<b>🧱</b> ile kapıya bakıp basmak kapıyı aç/kapatır',
+      '<b>Merdiven</b> bloklarına yürüyerek tırmanabilirsin',
+      'Bitişik iki kapı birlikte açılır/kapanır',
+      '<b>☰ MENÜ</b> düğmesine dokunarak ana menüye dön',
+      'En iyi deneyim için cihazını yatay tut'
+    ],
+    hint: 'RoboCrafto — amaç yok, sadece inşa et. (ESC ile çık)',
+    flyOn: 'UÇUŞ: AÇIK', flyOff: 'UÇUŞ: KAPALI',
+    menuBtn: '☰ MENÜ',
+    doorOpen: 'KAPI AÇIK',
+    blockNames: ['Çim','Toprak','Taş','Odun','Tahta','Tuğla','Kapı','Merdiven','Kum','Su','Cam','Yaprak','Kar','Çakıl','Kömür Cevheri','Demir Cevheri','Kaktüs'],
+    settingsTitle: 'Ayarlar',
+    tabGraphics: 'Grafik', tabGameplay: 'Oynanış', tabLanguage: 'Dil',
+    quality: 'Görüntü Kalitesi', qGood:'İyi', qNice:'Hoş', qBest:'Mükemmel',
+    lookSens: 'Bakış Hassasiyeti', walkSpeed: 'Yürüme Hızı',
+    close: 'Kapat',
+    rotateHint: 'RoboCrafto yatay modda oynanır<br>lütfen cihazını çevir',
+    rotateTapHint: '(dikey modda devam etmek için buraya dokun)',
+    importError: 'Dünya dosyası okunamadı.',
+    importOk: 'Dünya yüklendi.',
+    modeCreative: '🎨 Yaratıcı', modeSurvival: '❤ Hayatta Kalma',
+    deathTitle: 'ÖLDÜN', respawnBtn: 'Yeniden Doğ'
+  },
+  'tr-AZ': {
+    tagline: 'sadə bir kub dünyası — təkcə tikinti qur',
+    start: 'Oyuna Başla',
+    fullscreen: '⛶ Tam Ekran',
+    fullscreenExit: '⛶ Tam Ekrandan Çıx',
+    settingsBtn: '⚙ Tənzimləmələr',
+    exportBtn: '💾 Dünyanı Yadda Saxla',
+    touchControlsBtn: '📱 Toxunma İdarəetməsi',
+    importBtn: '📂 Dünya Yüklə',
+    rulesDesktop: [
+      '<b>Siçan</b> — ətrafına bax',
+      '<b>W A S D</b> — hərəkət et',
+      '<b>Boşluq / Shift</b> — yuxarı / aşağı uç (uçuş açıqkən)',
+      '<b>F</b> — uçuşu aç / bağla &nbsp;|&nbsp; uçuş bağlıykən <b>Boşluq</b> tullanma edir',
+      '<b>Sol klik</b> — blok qır &nbsp;|&nbsp; <b>Sağ klik</b> — blok qoy',
+      '<b>1-9, 0</b> — blok növü seç &nbsp;|&nbsp; <b>[ ]</b> ilə dövri seçim &nbsp;|&nbsp; <b>ESC</b> — çıx / tənzimləmələr',
+      'Qapını <b>sağ klik</b> ilə aç / bağla &nbsp;|&nbsp; bitişik iki qapı birlikdə açılır',
+      '<b>Pilləkən</b> bloklarına yeriyərək dırmaşa bilərsən',
+      '<b>Sağ Qalma</b> rejimində hündürdən düşmək can itirdir'
+    ],
+    rulesMobile: [
+      '<b>Sol aşağı dəstə</b> — hərəkət et',
+      '<b>Ekranı sürüşdür</b> — ətrafına bax',
+      '<b>▲ / ▼</b> — yuxarı / aşağı uç (uçuş açıqkən)',
+      'Yuxarı sağdaki <b>UÇUŞ</b> etiketinə basaraq uçuşu aç/bağla',
+      'Uçuş bağlıykən <b>▲</b> tullanma edir',
+      '<b>⛏</b> — blok qır &nbsp;|&nbsp; <b>🧱</b> — blok qoy',
+      'Yuxarıdaki paletdən <b>blok növü</b> seç (Qapı və Pilləkən daxil)',
+      '<b>🧱</b> ilə qapıya baxıb basmaq qapını aç/bağlayır',
+      '<b>Pilləkən</b> bloklarına yeriyərək dırmaşa bilərsən',
+      'Bitişik iki qapı birlikdə açılır/bağlanır',
+      '<b>☰ MENYU</b> düyməsinə basaraq əsas menyuya qayıt',
+      'Ən yaxşı təcrübə üçün cihazını üfüqi tut'
+    ],
+    hint: 'RoboCrafto — məqsəd yoxdur, təkcə tikinti qur. (ESC ilə çıx)',
+    flyOn: 'UÇUŞ: AÇIQ', flyOff: 'UÇUŞ: BAĞLI',
+    menuBtn: '☰ MENYU',
+    doorOpen: 'QAPI AÇIQ',
+    blockNames: ['Çəmən','Torpaq','Daş','Odun','Taxta','Kərpic','Qapı','Pilləkən','Qum','Su','Şüşə','Yarpaq','Qar','Çınqıl','Kömür Filizi','Dəmir Filizi','Kaktus'],
+    settingsTitle: 'Tənzimləmələr',
+    tabGraphics: 'Qrafika', tabGameplay: 'Oynanış', tabLanguage: 'Dil',
+    quality: 'Görüntü Keyfiyyəti', qGood:'Yaxşı', qNice:'Xoş', qBest:'Əla',
+    lookSens: 'Baxış Həssaslığı', walkSpeed: 'Gəzmə Sürəti',
+    close: 'Bağla',
+    rotateHint: 'RoboCrafto üfüqi rejimdə oynanılır<br>zəhmət olmasa cihazını çevir',
+    rotateTapHint: '(şaquli rejimdə davam etmək üçün buraya toxun)',
+    importError: 'Dünya faylı oxuna bilmədi.',
+    importOk: 'Dünya yükləndi.',
+    modeCreative: '🎨 Yaradıcı', modeSurvival: '❤ Sağ Qalma',
+    deathTitle: 'ÖLDÜN', respawnBtn: 'Yenidən Doğ'
+  },
+  'en-US': {
+    tagline: 'a simple block world — just build',
+    start: 'Start Game',
+    fullscreen: '⛶ Fullscreen',
+    fullscreenExit: '⛶ Exit Fullscreen',
+    settingsBtn: '⚙ Settings',
+    exportBtn: '💾 Save World',
+    touchControlsBtn: '📱 Touch Controls',
+    importBtn: '📂 Load World',
+    rulesDesktop: [
+      '<b>Mouse</b> — look around',
+      '<b>W A S D</b> — move',
+      '<b>Space / Shift</b> — fly up / down (while flying)',
+      '<b>F</b> — toggle flying &nbsp;|&nbsp; while not flying, <b>Space</b> jumps',
+      '<b>Left click</b> — break block &nbsp;|&nbsp; <b>Right click</b> — place block',
+      '<b>1-9, 0</b> — select block &nbsp;|&nbsp; <b>[ ]</b> to cycle &nbsp;|&nbsp; <b>ESC</b> — exit / settings',
+      '<b>Right-click</b> a door to open / close it &mdash; two doors side by side open together',
+      'Walk into <b>Stairs</b> blocks to climb them',
+      'In <b>Survival</b> mode, falling from height costs you health'
+    ],
+    rulesMobile: [
+      '<b>Bottom-left stick</b> — move',
+      '<b>Drag screen</b> — look around',
+      '<b>▲ / ▼</b> — fly up / down (while flying)',
+      'Tap the <b>FLY</b> label (top right) to toggle flying',
+      'While not flying, <b>▲</b> jumps',
+      '<b>⛏</b> — break block &nbsp;|&nbsp; <b>🧱</b> — place block',
+      'Pick a <b>block type</b> from the top palette (includes Door and Stairs)',
+      'Look at a door and tap <b>🧱</b> to open / close it',
+      'Walk into <b>Stairs</b> blocks to climb them',
+      'Two doors side by side open together',
+      'Tap <b>☰ MENU</b> to return to the main menu',
+      'For the best experience, hold your device in landscape'
+    ],
+    hint: 'RoboCrafto — no goal, just build. (Press ESC to exit)',
+    flyOn: 'FLY: ON', flyOff: 'FLY: OFF',
+    menuBtn: '☰ MENU',
+    doorOpen: 'DOOR OPEN',
+    blockNames: ['Grass','Dirt','Stone','Log','Planks','Brick','Door','Stairs','Sand','Water','Glass','Leaves','Snow','Gravel','Coal Ore','Iron Ore','Cactus'],
+    settingsTitle: 'Settings',
+    tabGraphics: 'Graphics', tabGameplay: 'Gameplay', tabLanguage: 'Language',
+    quality: 'Graphics Quality', qGood:'Good', qNice:'Nice', qBest:'Best',
+    lookSens: 'Look Sensitivity', walkSpeed: 'Walk Speed',
+    close: 'Close',
+    rotateHint: 'RoboCrafto is played in landscape mode<br>please rotate your device',
+    rotateTapHint: '(tap here to continue in portrait)',
+    importError: 'Could not read that world file.',
+    importOk: 'World loaded.',
+    modeCreative: '🎨 Creative', modeSurvival: '❤ Survival',
+    deathTitle: 'YOU DIED', respawnBtn: 'Respawn'
+  },
+  'en-GB': {
+    tagline: 'a simple block world — just build',
+    start: 'Start Game',
+    fullscreen: '⛶ Full Screen',
+    fullscreenExit: '⛶ Exit Full Screen',
+    settingsBtn: '⚙ Settings',
+    exportBtn: '💾 Save World',
+    touchControlsBtn: '📱 Touch Controls',
+    importBtn: '📂 Load World',
+    rulesDesktop: [
+      '<b>Mouse</b> — look around',
+      '<b>W A S D</b> — move',
+      '<b>Space / Shift</b> — fly up / down (whilst flying)',
+      '<b>F</b> — toggle flying &nbsp;|&nbsp; whilst not flying, <b>Space</b> jumps',
+      '<b>Left click</b> — break block &nbsp;|&nbsp; <b>Right click</b> — place block',
+      '<b>1-9, 0</b> — select block &nbsp;|&nbsp; <b>[ ]</b> to cycle &nbsp;|&nbsp; <b>ESC</b> — exit / settings',
+      '<b>Right-click</b> a door to open / close it &mdash; two doors side by side open together',
+      'Walk into <b>Stairs</b> blocks to climb them',
+      'In <b>Survival</b> mode, falling from height costs you health'
+    ],
+    rulesMobile: [
+      '<b>Bottom-left stick</b> — move',
+      '<b>Drag screen</b> — look around',
+      '<b>▲ / ▼</b> — fly up / down (whilst flying)',
+      'Tap the <b>FLY</b> label (top right) to toggle flying',
+      'Whilst not flying, <b>▲</b> jumps',
+      '<b>⛏</b> — break block &nbsp;|&nbsp; <b>🧱</b> — place block',
+      'Pick a <b>block type</b> from the top palette (includes Door and Stairs)',
+      'Look at a door and tap <b>🧱</b> to open / close it',
+      'Walk into <b>Stairs</b> blocks to climb them',
+      'Two doors side by side open together',
+      'Tap <b>☰ MENU</b> to return to the main menu',
+      'For the best experience, hold your device in landscape'
+    ],
+    hint: 'RoboCrafto — no goal, just build. (Press ESC to exit)',
+    flyOn: 'FLY: ON', flyOff: 'FLY: OFF',
+    menuBtn: '☰ MENU',
+    doorOpen: 'DOOR OPEN',
+    blockNames: ['Grass','Dirt','Stone','Log','Planks','Brick','Door','Stairs','Sand','Water','Glass','Leaves','Snow','Gravel','Coal Ore','Iron Ore','Cactus'],
+    settingsTitle: 'Settings',
+    tabGraphics: 'Graphics', tabGameplay: 'Gameplay', tabLanguage: 'Language',
+    quality: 'Graphics Quality', qGood:'Good', qNice:'Nice', qBest:'Best',
+    lookSens: 'Look Sensitivity', walkSpeed: 'Walk Speed',
+    close: 'Close',
+    rotateHint: 'RoboCrafto is played in landscape mode<br>please rotate your device',
+    rotateTapHint: '(tap here to continue in portrait)',
+    importError: 'Could not read that world file.',
+    importOk: 'World loaded.',
+    modeCreative: '🎨 Creative', modeSurvival: '❤ Survival',
+    deathTitle: 'YOU DIED', respawnBtn: 'Respawn'
+  }
+};
+
+let currentLocale = 'tr-TR';
+function t(key) { return STRINGS[currentLocale][key]; }
+
+// ---------- Basic setup ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fc6ec);
+scene.fog = new THREE.Fog(0x8fc6ec, 40, 110);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 1000);
+
+// Quick touch check done early (before the full isMobile logic further down) just to
+// decide antialiasing: it's one of the more expensive GPU features and phones benefit
+// the most from skipping it, while desktops can keep the crisper edges.
+const _earlyTouchGuess = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const renderer = new THREE.WebGLRenderer({ antialias: !_earlyTouchGuess });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Lighting ----------
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+scene.add(ambientLight);
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(60, 90, 40);
+scene.add(sun);
+
+// ---------- Player rig (yaw -> pitch -> camera) ----------
+const yawObject = new THREE.Object3D();
+const pitchObject = new THREE.Object3D();
+pitchObject.add(camera);
+yawObject.add(pitchObject);
+yawObject.position.set(0, 6, 14);
+scene.add(yawObject);
+
+// ---------- Procedural pixel textures (canvas-generated, no external image files) ----------
+const TEX_SIZE = 28;
+function hexToCss(hex) { return '#' + hex.toString(16).padStart(6,'0'); }
+function shade(hex, amt) {
+  let r = (hex>>16)&255, g = (hex>>8)&255, b = hex&255;
+  if (amt >= 0) { r += (255-r)*amt; g += (255-g)*amt; b += (255-b)*amt; }
+  else { r += r*amt; g += g*amt; b += b*amt; }
+  r = Math.max(0,Math.min(255,Math.round(r)));
+  g = Math.max(0,Math.min(255,Math.round(g)));
+  b = Math.max(0,Math.min(255,Math.round(b)));
+  return (r<<16)|(g<<8)|b;
+}
+function newCanvas() { const c = document.createElement('canvas'); c.width = TEX_SIZE; c.height = TEX_SIZE; return c; }
+function toTexture(canvas) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+// Subtle faux-AO edge darkening so every tile reads a bit more three-dimensional close up
+function applyEdgeAO(ctx, amt) {
+  amt = (amt === undefined) ? 0.16 : amt;
+  const w = TEX_SIZE;
+  ctx.save();
+  ctx.globalAlpha = amt;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,w,1);
+  ctx.fillRect(0,w-1,w,1);
+  ctx.fillRect(0,0,1,w);
+  ctx.fillRect(w-1,0,1,w);
+  ctx.restore();
+}
+function texSpeckled(base, opts) {
+  opts = opts || {};
+  const count = opts.count || 80, darkAmt = opts.darkAmt ?? -0.28, lightAmt = opts.lightAmt ?? 0.22, darkRatio = opts.darkRatio ?? 0.6;
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  for (let i=0;i<count;i++) {
+    const x = Math.floor(Math.random()*TEX_SIZE), y = Math.floor(Math.random()*TEX_SIZE);
+    ctx.fillStyle = hexToCss(shade(base, Math.random()<darkRatio ? darkAmt : lightAmt));
+    ctx.fillRect(x,y,1,1);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texGrassSide(dirtBase, grassBase) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(dirtBase); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  for (let i=0;i<50;i++) {
+    const x = Math.floor(Math.random()*TEX_SIZE), y = 7+Math.floor(Math.random()*(TEX_SIZE-7));
+    ctx.fillStyle = hexToCss(shade(dirtBase, Math.random()<0.5?-0.25:0.2));
+    ctx.fillRect(x,y,1,1);
+  }
+  for (let x=0;x<TEX_SIZE;x++) {
+    const depth = 5 + Math.floor(Math.random()*3);
+    for (let y=0;y<depth;y++) {
+      ctx.fillStyle = hexToCss(shade(grassBase, (Math.random()-0.5)*0.35));
+      ctx.fillRect(x,y,1,1);
+    }
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texLogSide(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  for (let x=0;x<TEX_SIZE;x++) {
+    if (x % 5 === 0) { ctx.fillStyle = hexToCss(shade(base,-0.25)); ctx.fillRect(x,0,1,TEX_SIZE); }
+  }
+  for (let i=0;i<12;i++) {
+    ctx.fillStyle = hexToCss(shade(base,-0.15));
+    ctx.fillRect(Math.floor(Math.random()*TEX_SIZE), Math.floor(Math.random()*TEX_SIZE), 2, 1);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texLogTop(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  const cx = TEX_SIZE/2, cy = TEX_SIZE/2;
+  for (let r=1;r<TEX_SIZE/2;r+=2) {
+    ctx.strokeStyle = hexToCss(shade(base,-0.25));
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texPlanks(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  for (let y=0;y<TEX_SIZE;y+=7) { ctx.fillStyle = hexToCss(shade(base,-0.3)); ctx.fillRect(0,y,TEX_SIZE,1); }
+  for (let row=0, y=0; y<TEX_SIZE; y+=7, row++) {
+    const seamX = (row%2===0) ? Math.round(TEX_SIZE*0.62) : Math.round(TEX_SIZE*0.28);
+    ctx.fillStyle = hexToCss(shade(base,-0.15));
+    ctx.fillRect(seamX, y, 1, 7);
+  }
+  for (let i=0;i<18;i++) {
+    ctx.fillStyle = hexToCss(shade(base, Math.random()<0.5?-0.1:0.1));
+    ctx.fillRect(Math.floor(Math.random()*TEX_SIZE), Math.floor(Math.random()*TEX_SIZE), 1, 1);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texBrick(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  ctx.fillStyle = hexToCss(shade(base,0.32));
+  for (let y=0;y<TEX_SIZE;y+=7) ctx.fillRect(0,y,TEX_SIZE,1);
+  for (let row=0, y=0; y<TEX_SIZE; y+=7, row++) {
+    const offset = (row%2===0) ? 0 : 7;
+    for (let x=offset; x<TEX_SIZE; x+=14) ctx.fillRect(x,y,1,7);
+  }
+  for (let i=0;i<20;i++) {
+    ctx.fillStyle = hexToCss(shade(base, Math.random()<0.5?-0.12:0.1));
+    ctx.fillRect(Math.floor(Math.random()*TEX_SIZE), Math.floor(Math.random()*TEX_SIZE), 1, 1);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texDoor(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  ctx.strokeStyle = hexToCss(shade(base,-0.4));
+  ctx.lineWidth = 1;
+  ctx.strokeRect(2,2,TEX_SIZE-4,TEX_SIZE-4);
+  ctx.strokeRect(4,4,TEX_SIZE-8,(TEX_SIZE-8)/2-2);
+  ctx.strokeRect(4,TEX_SIZE/2+2,TEX_SIZE-8,(TEX_SIZE-8)/2-2);
+  ctx.fillStyle = hexToCss(shade(base,0.45));
+  ctx.fillRect(TEX_SIZE-7, TEX_SIZE/2-1, 2, 3);
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texStairs(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  const band = Math.max(3, Math.round(TEX_SIZE/4));
+  for (let y=0; y<TEX_SIZE; y+=band) {
+    ctx.fillStyle = hexToCss(shade(base, 0.24));
+    ctx.fillRect(0, y, TEX_SIZE, 1);
+    ctx.fillStyle = hexToCss(shade(base, -0.3));
+    ctx.fillRect(0, Math.min(TEX_SIZE-1, y+band-1), TEX_SIZE, 1);
+  }
+  for (let i=0;i<40;i++) {
+    const x=Math.floor(Math.random()*TEX_SIZE), y=Math.floor(Math.random()*TEX_SIZE);
+    ctx.fillStyle = hexToCss(shade(base, Math.random()<0.5?-0.18:0.14));
+    ctx.fillRect(x,y,1,1);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+
+// ---------- Block types (own hex color per block, now rendered as pixel textures) ----------
+const DOOR_COLOR = 0x3f6b74; // its own hex — steel/robo teal, distinct from every other block
+const GRASS_TOP = 0x5aa42a, GRASS_DIRT = 0x6b4a26, STONE = 0x8c8c8c;
+const LOG_SIDE = 0x6e4b28, LOG_TOP = 0x8f6a3d, PLANK = 0xba8a4f, BRICK = 0xa1493a;
+const STAIR_BASE = 0x999999;
+const SAND_COLOR = 0xdcc687, WATER_COLOR = 0x3a72c4, GLASS_COLOR = 0xcfe9ea;
+const LEAVES_COLOR = 0x3c8a2e, SNOW_COLOR = 0xf2f6fa, GRAVEL_COLOR = 0x87817a;
+const COAL_ORE_COLOR = 0x555555, IRON_ORE_COLOR = 0xb99a7a, CACTUS_COLOR = 0x2f7d3a;
+
+function texOreSpecks(base, speckColor, count) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  for (let i=0;i<60;i++) {
+    const x = Math.floor(Math.random()*TEX_SIZE), y = Math.floor(Math.random()*TEX_SIZE);
+    ctx.fillStyle = hexToCss(shade(base, Math.random()<0.5?-0.15:0.1));
+    ctx.fillRect(x,y,1,1);
+  }
+  for (let i=0;i<count;i++) {
+    const x = Math.floor(Math.random()*(TEX_SIZE-2)), y = Math.floor(Math.random()*(TEX_SIZE-2));
+    ctx.fillStyle = hexToCss(speckColor);
+    ctx.fillRect(x,y,2,2);
+  }
+  applyEdgeAO(ctx);
+  return toTexture(c);
+}
+function texGlass(base) {
+  const c = newCanvas(), ctx = c.getContext('2d');
+  ctx.fillStyle = hexToCss(base); ctx.fillRect(0,0,TEX_SIZE,TEX_SIZE);
+  ctx.strokeStyle = hexToCss(shade(base,-0.35));
+  ctx.lineWidth = 1;
+  ctx.strokeRect(1,1,TEX_SIZE-2,TEX_SIZE-2);
+  ctx.strokeStyle = hexToCss(shade(base,0.3));
+  ctx.beginPath(); ctx.moveTo(3,3); ctx.lineTo(TEX_SIZE-8,3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3,3); ctx.lineTo(3,TEX_SIZE-8); ctx.stroke();
+  return toTexture(c);
+}
+
+const TEX = {
+  grassTop: texSpeckled(GRASS_TOP, { count:85, darkAmt:-0.22, lightAmt:0.18 }),
+  grassSide: texGrassSide(GRASS_DIRT, GRASS_TOP),
+  dirt: texSpeckled(GRASS_DIRT, { count:75, darkAmt:-0.22, lightAmt:0.18 }),
+  stone: texSpeckled(STONE, { count:100, darkAmt:-0.16, lightAmt:0.12 }),
+  logSide: texLogSide(LOG_SIDE),
+  logTop: texLogTop(LOG_TOP),
+  planks: texPlanks(PLANK),
+  brick: texBrick(BRICK),
+  door: texDoor(DOOR_COLOR),
+  stairs: texStairs(STAIR_BASE),
+  sand: texSpeckled(SAND_COLOR, { count:70, darkAmt:-0.15, lightAmt:0.16 }),
+  water: texSpeckled(WATER_COLOR, { count:40, darkAmt:-0.18, lightAmt:0.22 }),
+  glass: texGlass(GLASS_COLOR),
+  leaves: texSpeckled(LEAVES_COLOR, { count:110, darkAmt:-0.3, lightAmt:0.22, darkRatio:0.55 }),
+  snow: texSpeckled(SNOW_COLOR, { count:50, darkAmt:-0.08, lightAmt:0.05 }),
+  gravel: texSpeckled(GRAVEL_COLOR, { count:120, darkAmt:-0.28, lightAmt:0.2 }),
+  coalOre: texOreSpecks(STONE, COAL_ORE_COLOR, 9),
+  ironOre: texOreSpecks(STONE, IRON_ORE_COLOR, 9),
+  cactus: texSpeckled(CACTUS_COLOR, { count:60, darkAmt:-0.25, lightAmt:0.15 }),
+};
+
+const BLOCK_TYPES = [
+  { name: 'Çim',    swatchColor: GRASS_TOP, texMaps: [TEX.grassSide,TEX.grassSide,TEX.grassTop,TEX.dirt,TEX.grassSide,TEX.grassSide] },
+  { name: 'Toprak', swatchColor: GRASS_DIRT, texMaps: Array(6).fill(TEX.dirt) },
+  { name: 'Taş',    swatchColor: STONE, texMaps: Array(6).fill(TEX.stone) },
+  { name: 'Odun',   swatchColor: LOG_SIDE, texMaps: [TEX.logSide,TEX.logSide,TEX.logTop,TEX.logTop,TEX.logSide,TEX.logSide] },
+  { name: 'Tahta',  swatchColor: PLANK, texMaps: Array(6).fill(TEX.planks) },
+  { name: 'Tuğla',  swatchColor: BRICK, texMaps: Array(6).fill(TEX.brick) },
+  { name: 'Kapı',   isDoor: true, swatchColor: DOOR_COLOR, texMaps: Array(6).fill(TEX.door) },
+  { name: 'Merdiven', isStair: true, swatchColor: STAIR_BASE, texMaps: [TEX.stairs] },
+  { name: 'Kum',    swatchColor: SAND_COLOR, texMaps: Array(6).fill(TEX.sand) },
+  { name: 'Su',     swatchColor: WATER_COLOR, transparent:true, opacity:0.65, texMaps: Array(6).fill(TEX.water) },
+  { name: 'Cam',    swatchColor: GLASS_COLOR, transparent:true, opacity:0.5, texMaps: Array(6).fill(TEX.glass) },
+  { name: 'Yaprak', swatchColor: LEAVES_COLOR, texMaps: Array(6).fill(TEX.leaves) },
+  { name: 'Kar',    swatchColor: SNOW_COLOR, texMaps: Array(6).fill(TEX.snow) },
+  { name: 'Çakıl',  swatchColor: GRAVEL_COLOR, texMaps: Array(6).fill(TEX.gravel) },
+  { name: 'Kömür Cevheri', swatchColor: COAL_ORE_COLOR, texMaps: Array(6).fill(TEX.coalOre) },
+  { name: 'Demir Cevheri', swatchColor: IRON_ORE_COLOR, texMaps: Array(6).fill(TEX.ironOre) },
+  { name: 'Kaktüs', swatchColor: CACTUS_COLOR, texMaps: Array(6).fill(TEX.cactus) },
+];
+const DOOR_TYPE_INDEX = BLOCK_TYPES.findIndex(t => t.isDoor);
+const STAIR_TYPE_INDEX = BLOCK_TYPES.findIndex(t => t.isStair);
+const SAND_IDX = BLOCK_TYPES.findIndex(t => t.name === 'Kum');
+const WATER_IDX = BLOCK_TYPES.findIndex(t => t.name === 'Su');
+const LEAVES_IDX = BLOCK_TYPES.findIndex(t => t.name === 'Yaprak');
+const SNOW_IDX = BLOCK_TYPES.findIndex(t => t.name === 'Kar');
+const CACTUS_IDX = BLOCK_TYPES.findIndex(t => t.name === 'Kaktüs');
+const LOG_IDX = 0 + 3; // 'Odun' — kept explicit for readability in tree generation below
+
+const boxGeo = new THREE.BoxGeometry(1,1,1);
+
+// L-shaped stair solid, built with a well-tested ExtrudeGeometry (avoids hand-rolled winding bugs).
+function buildStairGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.5, -0.5);
+  shape.lineTo(0.5, -0.5);
+  shape.lineTo(0.5, 0.5);
+  shape.lineTo(0, 0.5);
+  shape.lineTo(0, 0);
+  shape.lineTo(-0.5, 0);
+  shape.lineTo(-0.5, -0.5);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 1 });
+  geo.translate(0, 0, -0.5);
+  geo.rotateY(Math.PI/2);
+  geo.computeVertexNormals();
+  return geo;
+}
+const stairGeo = buildStairGeometry();
+
+const materialCache = BLOCK_TYPES.map(t =>
+  t.texMaps.map(tex => new THREE.MeshLambertMaterial({ map: tex }))
+);
+
+let selectedType = 0;
+
+// ---------- World storage ----------
+// Ordinary terrain blocks are stored as plain data (no per-block mesh!) and rendered
+// via merged, per-chunk geometry below — this is the fix for the lag: previously every
+// single block was its own THREE.Mesh (thousands of draw calls + thousands of raycast
+// targets every frame). Doors and stairs stay as individual meshes since they're rare
+// and need their own rotation / shape.
+const blockData = new Map();  // key "x,y,z" -> type   (ordinary terrain blocks, no mesh)
+const blocks = new Map();     // key "x,y,z" -> mesh    (doors + stairs only)
+const blockGroup = new THREE.Group();
+scene.add(blockGroup);
+const key = (x,y,z) => x+','+y+','+z;
+
+// ---------- Chunking (merged geometry per chunk, like GTA-style streaming: only what's
+// nearby / in view actually gets drawn) ----------
+const CHUNK_SIZE = 8;
+const chunks = new Map(); // "cx,cz" -> { cx, cz, group, meshes:{}, dirty }
+function chunkCoordOf(x,z) { return [Math.floor(x/CHUNK_SIZE), Math.floor(z/CHUNK_SIZE)]; }
+function ensureChunk(cx,cz) {
+  const ck = cx+','+cz;
+  let c = chunks.get(ck);
+  if (!c) {
+    c = { cx, cz, group: new THREE.Group(), meshes: {}, dirty: true, localBlocks: new Map() };
+    blockGroup.add(c.group);
+    chunks.set(ck, c);
+  }
+  return c;
+}
+function markDirtyAround(x,z) {
+  const [cx,cz] = chunkCoordOf(x,z);
+  ensureChunk(cx,cz).dirty = true;
+  // also refresh neighbours in case a face right on the chunk boundary got exposed/hidden
+  [[cx+1,cz],[cx-1,cz],[cx,cz+1],[cx,cz-1]].forEach(([ncx,ncz]) => { ensureChunk(ncx,ncz).dirty = true; });
+}
+
+// Only full solid cubes hide a neighbouring face. Doors and stairs don't fill their
+// whole cell, so the terrain face next to them must stay — otherwise you get exactly the
+// gap/hole-in-the-wall bug this replaces.
+function isOpaqueAt(x,y,z) {
+  return blockData.has(key(x,y,z));
+}
+
+// Cube face definitions: outward normal + 4 corner offsets, ordered to match each
+// BLOCK_TYPES.texMaps array ([+x,-x,+y,-y,+z,-z], same convention BoxGeometry used).
+const FACES = [
+  { normal:[1,0,0],  verts:[[.5,-.5,-.5],[.5,-.5,.5],[.5,.5,.5],[.5,.5,-.5]] },
+  { normal:[-1,0,0], verts:[[-.5,-.5,.5],[-.5,-.5,-.5],[-.5,.5,-.5],[-.5,.5,.5]] },
+  { normal:[0,1,0],  verts:[[-.5,.5,-.5],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5]] },
+  { normal:[0,-1,0], verts:[[-.5,-.5,.5],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5]] },
+  { normal:[0,0,1],  verts:[[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]] },
+  { normal:[0,0,-1], verts:[[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]] },
+];
+const FACE_NEIGHBOR = FACES.map(f => f.normal);
+const FACE_UV = [[0,0],[1,0],[1,1],[0,1]];
+
+// One shared material per terrain texture, reused across every chunk (this is what keeps
+// draw calls low: a handful of materials total instead of one per block).
+const terrainMaterials = new Map();
+const OPAQUE_TERRAIN_TEX = [TEX.grassTop, TEX.grassSide, TEX.dirt, TEX.stone, TEX.logSide, TEX.logTop, TEX.planks, TEX.brick,
+  TEX.sand, TEX.leaves, TEX.snow, TEX.gravel, TEX.coalOre, TEX.ironOre, TEX.cactus];
+OPAQUE_TERRAIN_TEX.forEach(tex => {
+  terrainMaterials.set(tex, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+});
+// Water and glass render translucent, each in their own materials
+terrainMaterials.set(TEX.water, new THREE.MeshLambertMaterial({ map: TEX.water, side: THREE.DoubleSide, transparent: true, opacity: 0.65 }));
+terrainMaterials.set(TEX.glass, new THREE.MeshLambertMaterial({ map: TEX.glass, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+
+function rebuildChunkMesh(chunk) {
+  Object.values(chunk.meshes).forEach(m => { chunk.group.remove(m); m.geometry.dispose(); });
+  chunk.meshes = {};
+
+  const buffers = new Map(); // texture -> { positions, normals, uvs, indices }
+
+  chunk.localBlocks.forEach((type, k) => {
+    const parts = k.split(',');
+    const x = +parts[0], y = +parts[1], z = +parts[2];
+    const bt = BLOCK_TYPES[type];
+    for (let f = 0; f < 6; f++) {
+      const n = FACE_NEIGHBOR[f];
+      if (isOpaqueAt(x+n[0], y+n[1], z+n[2])) continue; // face hidden between two solid blocks — skip it entirely
+      const tex = bt.texMaps[f];
+      let buf = buffers.get(tex);
+      if (!buf) { buf = { positions:[], normals:[], uvs:[], indices:[] }; buffers.set(tex, buf); }
+      const face = FACES[f];
+      const baseIdx = buf.positions.length / 3;
+      for (let vi = 0; vi < 4; vi++) {
+        const v = face.verts[vi];
+        buf.positions.push(x+v[0], y+v[1], z+v[2]);
+        buf.normals.push(n[0], n[1], n[2]);
+        buf.uvs.push(FACE_UV[vi][0], FACE_UV[vi][1]);
+      }
+      buf.indices.push(baseIdx, baseIdx+1, baseIdx+2, baseIdx, baseIdx+2, baseIdx+3);
+    }
+  });
+
+  buffers.forEach((buf, tex) => {
+    if (buf.positions.length === 0) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uvs, 2));
+    geo.setIndex(buf.indices);
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, terrainMaterials.get(tex));
+    mesh.userData.isChunkMesh = true;
+    chunk.group.add(mesh);
+    chunk.meshes[tex.uuid] = mesh;
+  });
+
+  chunk.dirty = false;
+}
+
+// Rebuilding every dirty chunk in the same frame can spike badly when many chunks go
+// dirty at once (walking into a fresh area, loading a saved world). Instead we spend at
+// most a small time budget per frame and prioritize the chunks nearest the player, so any
+// backlog spreads smoothly across a few frames instead of causing a single big stutter.
+const CHUNK_REBUILD_BUDGET_MS = 4;
+let _dirtyScratch = [];
+function processDirtyChunks() {
+  _dirtyScratch.length = 0;
+  chunks.forEach((c) => { if (c.dirty) _dirtyScratch.push(c); });
+  if (_dirtyScratch.length === 0) return;
+  if (_dirtyScratch.length > 1) {
+    const px = yawObject.position.x, pz = yawObject.position.z;
+    _dirtyScratch.sort((a, b) => {
+      const dax = a.cx*CHUNK_SIZE+CHUNK_SIZE/2-px, daz = a.cz*CHUNK_SIZE+CHUNK_SIZE/2-pz;
+      const dbx = b.cx*CHUNK_SIZE+CHUNK_SIZE/2-px, dbz = b.cz*CHUNK_SIZE+CHUNK_SIZE/2-pz;
+      return (dax*dax+daz*daz) - (dbx*dbx+dbz*dbz);
+    });
+  }
+  const start = performance.now();
+  for (let i = 0; i < _dirtyScratch.length; i++) {
+    rebuildChunkMesh(_dirtyScratch[i]);
+    if (performance.now() - start > CHUNK_REBUILD_BUDGET_MS) break;
+  }
+}
+
+let renderDistance = 60;
+function updateChunkVisibility() {
+  const px = yawObject.position.x, pz = yawObject.position.z;
+  chunks.forEach((c) => {
+    const ccx = c.cx * CHUNK_SIZE + CHUNK_SIZE/2;
+    const ccz = c.cz * CHUNK_SIZE + CHUNK_SIZE/2;
+    const dist = Math.hypot(ccx - px, ccz - pz);
+    c.group.visible = dist <= renderDistance + CHUNK_SIZE;
+  });
+}
+
+function addBlock(x,y,z,type) {
+  const k = key(x,y,z);
+  if (blockData.has(k) || blocks.has(k)) return false;
+  blockData.set(k, type);
+  const [cx,cz] = chunkCoordOf(x,z);
+  ensureChunk(cx,cz).localBlocks.set(k, type);
+  markDirtyAround(x,z);
+  return true;
+}
+
+function addStair(x,y,z,type,facingYaw) {
+  const k = key(x,y,z);
+  if (blockData.has(k) || blocks.has(k)) return false;
+  const snapped = Math.round((facingYaw||0) / (Math.PI/2)) * (Math.PI/2);
+  const mesh = new THREE.Mesh(stairGeo, materialCache[type][0]);
+  mesh.position.set(x,y,z);
+  mesh.rotation.y = snapped;
+  mesh.userData = { x,y,z,type };
+  blockGroup.add(mesh);
+  blocks.set(k, mesh);
+  markDirtyAround(x,z);
+  return true;
+}
+
+function removeBlock(x,y,z) {
+  const k = key(x,y,z);
+  if (!blockData.has(k)) return;
+  blockData.delete(k);
+  const [cx,cz] = chunkCoordOf(x,z);
+  const c = chunks.get(cx+','+cz);
+  if (c) c.localBlocks.delete(k);
+  markDirtyAround(x,z);
+}
+
+// Removes a lone-mesh block (a stair) — doors use removeDoor() below since they span 2 cells.
+function removeIndividualMesh(x,y,z) {
+  const k = key(x,y,z);
+  const mesh = blocks.get(k);
+  if (!mesh) return;
+  blockGroup.remove(mesh);
+  blocks.delete(k);
+  markDirtyAround(x,z);
+}
+
+// ---------- Doors (occupy 2 vertical cells, own textured panel look) ----------
+const doorGeo = new THREE.BoxGeometry(0.94, 1.94, 0.14);
+const doorMat = new THREE.MeshLambertMaterial({ map: TEX.door });
+
+// A door placed directly beside another door (same facing, same floor) automatically
+// links into a "double door" pair: opening/closing one swings both together.
+function findAdjacentDoorMesh(x, y, z, snappedRot) {
+  const neighbors = [[1,0],[-1,0],[0,1],[0,-1]];
+  for (const [dx,dz] of neighbors) {
+    const m = blocks.get(key(x+dx, y, z+dz));
+    if (m && m.userData.isDoor && m.userData.baseRot === snappedRot && !m.userData.partnerKey) {
+      return { mesh: m, k: key(x+dx, y, z+dz) };
+    }
+  }
+  return null;
+}
+
+function placeDoor(x, y, z, facingYaw) {
+  const kLow = key(x,y,z), kHigh = key(x,y+1,z);
+  if (blockData.has(kLow) || blocks.has(kLow) || blockData.has(kHigh) || blocks.has(kHigh)) return false;
+
+  const snapped = Math.round(facingYaw / (Math.PI/2)) * (Math.PI/2);
+  const mesh = new THREE.Mesh(doorGeo, doorMat);
+  mesh.position.set(x, y+0.5, z);
+  mesh.rotation.y = snapped;
+  mesh.userData = { x, y, z, isDoor: true, open: false, baseRot: snapped, partnerKey: null };
+  blockGroup.add(mesh);
+  blocks.set(kLow, mesh);
+  blocks.set(kHigh, mesh);
+  markDirtyAround(x,z);
+
+  const partner = findAdjacentDoorMesh(x, y, z, snapped);
+  if (partner) {
+    mesh.userData.partnerKey = partner.k;
+    partner.mesh.userData.partnerKey = kLow;
+  }
+  return true;
+}
+
+function removeDoor(x,y,z) {
+  const kLow = key(x,y,z), kHigh = key(x,y+1,z);
+  const mesh = blocks.get(kLow);
+  if (!mesh) return;
+  if (mesh.userData.partnerKey) {
+    const partner = blocks.get(mesh.userData.partnerKey);
+    if (partner) partner.userData.partnerKey = null;
+  }
+  blockGroup.remove(mesh);
+  blocks.delete(kLow);
+  blocks.delete(kHigh);
+  markDirtyAround(x,z);
+}
+
+function toggleDoor(mesh) {
+  mesh.userData.open = !mesh.userData.open;
+  mesh.rotation.y = mesh.userData.open ? mesh.userData.baseRot + Math.PI/2 : mesh.userData.baseRot;
+  if (mesh.userData.partnerKey) {
+    const partner = blocks.get(mesh.userData.partnerKey);
+    if (partner && partner.userData.open !== mesh.userData.open) {
+      partner.userData.open = mesh.userData.open;
+      partner.rotation.y = partner.userData.open ? partner.userData.baseRot + Math.PI/2 : partner.userData.baseRot;
+    }
+  }
+}
+
+// ---------- Stair / block-type lookups (for auto-climb & horizontal collision) ----------
+function getMeshAt(x,y,z) { return blocks.get(key(Math.round(x), Math.round(y), Math.round(z))); }
+function isStairCell(x,y,z) {
+  const m = getMeshAt(x,y,z);
+  return !!(m && !m.userData.isDoor && BLOCK_TYPES[m.userData.type] && BLOCK_TYPES[m.userData.type].isStair);
+}
+
+// ---------- Procedural, biome-based world generation (Minecraft-style: random but
+// structured — the same coordinate always produces the same terrain) bounded to a
+// 10000 x 10000 world. Chunks generate lazily as the player approaches, like
+// Minecraft's chunk loading, so we never have to build all 100,000,000 columns at once. ----------
+const WORLD_HALF = 5000; // -> 10000 x 10000 total world footprint
+function inWorldBounds(x, z) { return x >= -WORLD_HALF && x <= WORLD_HALF && z >= -WORLD_HALF && z <= WORLD_HALF; }
+
+function hash2(ix, iz) {
+  let n = (ix|0) * 374761393 + (iz|0) * 668265263;
+  n = (n ^ (n >> 13)) * 1274126177;
+  n = n ^ (n >> 16);
+  return ((n >>> 0) % 100000) / 100000;
+}
+function fade(t) { return t*t*(3 - 2*t); }
+function lerp(a,b,t) { return a + (b-a)*t; }
+function valueNoise(x, z, scale) {
+  const fx = x/scale, fz = z/scale;
+  const ix = Math.floor(fx), iz = Math.floor(fz);
+  const tx = fade(fx-ix), tz = fade(fz-iz);
+  const v00 = hash2(ix,iz), v10 = hash2(ix+1,iz), v01 = hash2(ix,iz+1), v11 = hash2(ix+1,iz+1);
+  return lerp(lerp(v00,v10,tx), lerp(v01,v11,tx), tz);
+}
+function terrainHeightAt(x, z) {
+  const h = valueNoise(x, z, 26) * 5 + valueNoise(x, z, 10) * 2;
+  return Math.floor(h) - 3; // roughly -3..4, gentle rolling hills
+}
+function biomeAt(x, z) {
+  const b = valueNoise(x + 20000, z - 20000, 70);
+  if (b < 0.3) return 'desert';
+  if (b > 0.68) return 'forest';
+  return 'plains';
+}
+
+function placeTree(x, y, z) {
+  const trunk = 3 + Math.floor(hash2(x*13+3, z*17+5) * 2);
+  for (let i = 0; i < trunk; i++) addBlock(x, y+i, z, LOG_IDX);
+  const topY = y + trunk;
+  for (let lx = -2; lx <= 2; lx++) {
+    for (let lz = -2; lz <= 2; lz++) {
+      for (let ly = -1; ly <= 1; ly++) {
+        if (Math.abs(lx) === 2 && Math.abs(lz) === 2) continue; // rounder canopy, no hard corners
+        if (lx === 0 && lz === 0 && ly <= 0) continue; // don't overwrite the trunk
+        addBlock(x+lx, topY+ly, z+lz, LEAVES_IDX);
+      }
+    }
+  }
+  addBlock(x, topY+2, z, LEAVES_IDX);
+}
+function placeCactus(x, y, z) {
+  const h = 1 + Math.floor(hash2(x*7+9, z*19+2) * 3);
+  for (let i = 0; i < h; i++) addBlock(x, y+i, z, CACTUS_IDX);
+}
+
+const generatedChunks = new Set();
+function generateChunkTerrain(cx, cz) {
+  const ck = cx+','+cz;
+  if (generatedChunks.has(ck)) return;
+  generatedChunks.add(ck);
+  const x0 = cx*CHUNK_SIZE, x1 = x0+CHUNK_SIZE;
+  const z0 = cz*CHUNK_SIZE, z1 = z0+CHUNK_SIZE;
+  for (let x = x0; x < x1; x++) {
+    for (let z = z0; z < z1; z++) {
+      if (!inWorldBounds(x, z)) continue;
+      const h = terrainHeightAt(x, z);
+      const biome = biomeAt(x, z);
+      if (biome === 'desert') {
+        addBlock(x, h, z, SAND_IDX);
+        addBlock(x, h-1, z, SAND_IDX);
+      } else if (biome === 'plains' || biome === 'forest') {
+        addBlock(x, h, z, 0);   // grass
+        addBlock(x, h-1, z, 1); // dirt
+      } else {
+        addBlock(x, h, z, SNOW_IDX);
+        addBlock(x, h-1, z, 1);
+      }
+      addBlock(x, h-2, z, 2); // stone
+      addBlock(x, h-3, z, 2); // stone
+      if (biome === 'forest' && hash2(x*3+1, z*7+2) < 0.02) placeTree(x, h+1, z);
+      else if (biome === 'desert' && hash2(x*5+2, z*11+3) < 0.012) placeCactus(x, h+1, z);
+    }
+  }
+}
+
+// Keep generating terrain for chunks near the player as they explore, in a radius
+// matching the current render distance. Rather than generating every missing chunk in
+// that radius synchronously (which could freeze a frame for a moment when a lot of new
+// ground comes into range at once), missing chunks are queued and drained a few at a
+// time per frame, nearest first, by processTerrainQueue() below.
+const TERRAIN_GEN_BUDGET_MS = 3;
+let terrainQueue = [];
+const queuedTerrainChunks = new Set();
+function ensureNearbyTerrain() {
+  const px = yawObject.position.x, pz = yawObject.position.z;
+  const [pcx, pcz] = chunkCoordOf(px, pz);
+  const radius = Math.max(2, Math.ceil(renderDistance / CHUNK_SIZE) + 1);
+  let added = false;
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const distSq = dx*dx + dz*dz;
+      if (distSq > radius*radius) continue;
+      const cx = pcx+dx, cz = pcz+dz;
+      const ck = cx+','+cz;
+      if (generatedChunks.has(ck) || queuedTerrainChunks.has(ck)) continue;
+      queuedTerrainChunks.add(ck);
+      terrainQueue.push({ cx, cz, distSq });
+      added = true;
+    }
+  }
+  if (added) terrainQueue.sort((a,b) => a.distSq - b.distSq);
+}
+function processTerrainQueue() {
+  if (terrainQueue.length === 0) return;
+  const start = performance.now();
+  while (terrainQueue.length && performance.now() - start < TERRAIN_GEN_BUDGET_MS) {
+    const item = terrainQueue.shift();
+    queuedTerrainChunks.delete(item.cx+','+item.cz);
+    generateChunkTerrain(item.cx, item.cz);
+  }
+}
+let lastGenChunkKey = null;
+function maybeEnsureNearbyTerrain() {
+  const [pcx, pcz] = chunkCoordOf(yawObject.position.x, yawObject.position.z);
+  const ck = pcx+','+pcz;
+  if (ck === lastGenChunkKey) return; // still in the same chunk — nothing new to generate
+  lastGenChunkKey = ck;
+  ensureNearbyTerrain();
+}
+
+// Initial patch of terrain around spawn so the player doesn't fall into the void on load
+for (let dx = -3; dx <= 3; dx++) {
+  for (let dz = -3; dz <= 3; dz++) generateChunkTerrain(dx, dz);
+}
+processDirtyChunks();
+
+// ---------- Save / load worlds (.rcw files) ----------
+function serializeWorld() {
+  const blockList = [];
+  const doorList = [];
+  const seenDoor = new Set();
+  blockData.forEach((type, k) => {
+    const parts = k.split(',');
+    blockList.push({ x:+parts[0], y:+parts[1], z:+parts[2], t:type });
+  });
+  blocks.forEach((mesh) => {
+    const d = mesh.userData;
+    if (d.isDoor) {
+      const dk = d.x+','+d.y+','+d.z;
+      if (seenDoor.has(dk)) return;
+      seenDoor.add(dk);
+      doorList.push({ x:d.x, y:d.y, z:d.z, rot:d.baseRot, open:d.open });
+      return;
+    }
+    blockList.push({ x:d.x, y:d.y, z:d.z, t:d.type, r: mesh.rotation.y });
+  });
+  return JSON.stringify({ game: 'RoboCrafto', version: GAME_VERSION, blocks: blockList, doors: doorList });
+}
+
+function clearWorld() {
+  const seen = new Set();
+  blocks.forEach((mesh) => { if (!seen.has(mesh)) { seen.add(mesh); blockGroup.remove(mesh); } });
+  blocks.clear();
+  blockData.clear();
+  chunks.forEach((c) => {
+    Object.values(c.meshes).forEach(m => { c.group.remove(m); m.geometry.dispose(); });
+    c.meshes = {};
+    c.dirty = false;
+    c.localBlocks.clear();
+  });
+  generatedChunks.clear();
+}
+
+function loadWorldData(data) {
+  clearWorld();
+  (data.blocks || []).forEach((b) => {
+    if (BLOCK_TYPES[b.t] && BLOCK_TYPES[b.t].isStair) addStair(b.x, b.y, b.z, b.t, b.r || 0);
+    else addBlock(b.x, b.y, b.z, b.t);
+  });
+  (data.doors || []).forEach((d) => {
+    placeDoor(d.x, d.y, d.z, d.rot || 0);
+    const mesh = blocks.get(key(d.x, d.y, d.z));
+    if (mesh && d.open) { mesh.userData.open = true; mesh.rotation.y = mesh.userData.baseRot + Math.PI/2; }
+  });
+  processDirtyChunks();
+}
+
+function exportWorld() {
+  const jsonStr = serializeWorld();
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'dunya.rcw';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importWorldFromFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      loadWorldData(data);
+    } catch (err) {
+      alert(t('importError'));
+    }
+  };
+  reader.onerror = () => alert(t('importError'));
+  reader.readAsText(file);
+}
+
+// ---------- Hover highlight ----------
+const highlightGeo = new THREE.BoxGeometry(1,1,1);
+const highlightMat = new THREE.MeshBasicMaterial({ color:0x000000, wireframe:true, transparent:true, opacity:0.6 });
+const highlightMesh = new THREE.Mesh(highlightGeo, highlightMat);
+highlightMesh.visible = false;
+scene.add(highlightMesh);
+
+// ---------- Pointer lock & controls ----------
+const blocker = document.getElementById('blocker');
+const crosshair = document.getElementById('crosshair');
+const doorLabel = document.getElementById('door-label');
+const hint = document.getElementById('hint');
+const logoTag = document.getElementById('logo-tag');
+const paletteEl = document.getElementById('palette');
+
+let locked = false;
+let gameActive = false;
+let isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 ||
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const move = { forward:false, back:false, left:false, right:false, up:false, down:false };
+
+const joyZone = document.getElementById('joystick-zone');
+const joyStick = document.getElementById('joystick-stick');
+const btnUp = document.getElementById('btn-up');
+const btnDown = document.getElementById('btn-down');
+const btnBreak = document.getElementById('btn-break');
+const btnPlace = document.getElementById('btn-place');
+const rulesEl = document.getElementById('rules');
+const flyIndicator = document.getElementById('fly-indicator');
+const menuBtn = document.getElementById('menu-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+const settingsBtn = document.getElementById('settings-btn');
+const exportBtn = document.getElementById('export-btn');
+const importBtn = document.getElementById('import-btn');
+const importFile = document.getElementById('import-file');
+const startBtn = document.getElementById('start-btn');
+const taglineEl = document.getElementById('tagline');
+const rotateText = document.getElementById('rotate-text');
+
+function renderRules() {
+  const lines = isMobile ? t('rulesMobile') : t('rulesDesktop');
+  rulesEl.innerHTML = lines.map(l => '<div>' + l + '</div>').join('');
+}
+
+function refreshLocaleTexts() {
+  document.documentElement.lang = currentLocale.slice(0,2);
+  document.getElementById('page-title').textContent = 'RoboCrafto — ' + GAME_VERSION;
+  taglineEl.textContent = t('tagline');
+  startBtn.textContent = t('start');
+  fullscreenBtn.textContent = document.fullscreenElement ? t('fullscreenExit') : t('fullscreen');
+  settingsBtn.textContent = t('settingsBtn');
+  exportBtn.textContent = t('exportBtn');
+  importBtn.textContent = t('importBtn');
+  document.getElementById('touch-force-btn').textContent = t('touchControlsBtn');
+  renderRules();
+  hint.textContent = t('hint');
+  logoTag.innerHTML = 'ROBOCRAFTO <span style="opacity:0.7">· ' + GAME_VERSION + '</span>';
+  doorLabel.textContent = t('doorOpen');
+  menuBtn.textContent = t('menuBtn');
+  rotateText.innerHTML = t('rotateHint');
+  document.getElementById('rotate-tap-hint').textContent = t('rotateTapHint');
+  updateFlyIndicator();
+  buildPalette();
+  refreshSettingsTexts();
+  renderHealthBar();
+  document.getElementById('mode-creative-btn').textContent = t('modeCreative');
+  document.getElementById('mode-survival-btn').textContent = t('modeSurvival');
+  if (isDead) {
+    document.getElementById('death-title').textContent = t('deathTitle');
+    document.getElementById('respawn-btn').textContent = t('respawnBtn');
+  }
+}
+
+function requestLandscape() {
+  const el = document.documentElement;
+  const goFullscreen = el.requestFullscreen ? el.requestFullscreen() : Promise.resolve();
+  goFullscreen.catch(() => {}).then(() => {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  });
+}
+
+// The "please rotate" screen must never be a dead end: tapping it (or rotating for real)
+// dismisses it for good and drops straight into touch mode, so a phone held upright still
+// works instead of silently swallowing every tap.
+const rotateOverlay = document.getElementById('rotate-overlay');
+function dismissRotateOverlay() {
+  rotateOverlay.classList.remove('show');
+  rotateOverlay.style.display = 'none';
+}
+rotateOverlay.addEventListener('click', () => {
+  dismissRotateOverlay();
+});
+rotateOverlay.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  dismissRotateOverlay();
+}, { passive: false });
+
+function setUIVisible(active) {
+  blocker.style.display = active ? 'none' : 'flex';
+  crosshair.style.display = active ? 'block' : 'none';
+  paletteEl.style.display = active ? 'flex' : 'none';
+  hint.style.display = active ? 'block' : 'none';
+  if (!active) doorLabel.style.display = 'none';
+  logoTag.style.display = active ? 'block' : 'none';
+  flyIndicator.style.display = (active && gameMode === 'creative') ? 'block' : 'none';
+  healthBarEl.style.display = (active && gameMode === 'survival') ? 'flex' : 'none';
+  const touchDisplay = (active && isMobile) ? 'block' : 'none';
+  joyZone.style.display = touchDisplay;
+  btnUp.style.display = touchDisplay === 'block' ? 'flex' : 'none';
+  btnDown.style.display = touchDisplay === 'block' ? 'flex' : 'none';
+  btnBreak.style.display = touchDisplay === 'block' ? 'flex' : 'none';
+  btnPlace.style.display = touchDisplay === 'block' ? 'flex' : 'none';
+  menuBtn.style.display = touchDisplay === 'block' ? 'block' : 'none';
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+function updateFullscreenLabel() {
+  fullscreenBtn.textContent = document.fullscreenElement ? t('fullscreenExit') : t('fullscreen');
+}
+fullscreenBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleFullscreen();
+});
+document.addEventListener('fullscreenchange', updateFullscreenLabel);
+
+settingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openSettings();
+});
+exportBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  exportWorld();
+});
+importBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  importFile.click();
+});
+importFile.addEventListener('click', (e) => e.stopPropagation());
+importFile.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) importWorldFromFile(file);
+  importFile.value = '';
+});
+
+const modeCreativeBtn = document.getElementById('mode-creative-btn');
+const modeSurvivalBtn = document.getElementById('mode-survival-btn');
+function setGameMode(mode) {
+  gameMode = mode;
+  modeCreativeBtn.classList.toggle('active', mode === 'creative');
+  modeSurvivalBtn.classList.toggle('active', mode === 'survival');
+  flying = (mode === 'creative');
+  health = MAX_HEALTH;
+  renderHealthBar();
+  updateFlyIndicator();
+}
+modeCreativeBtn.addEventListener('click', (e) => { e.stopPropagation(); setGameMode('creative'); });
+modeSurvivalBtn.addEventListener('click', (e) => { e.stopPropagation(); setGameMode('survival'); });
+
+function startTouchMode() {
+  isMobile = true;
+  gameActive = true;
+  dismissRotateOverlay();
+  setUIVisible(true);
+  requestLandscape();
+}
+document.getElementById('touch-force-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  startTouchMode();
+});
+document.getElementById('touch-force-btn').addEventListener('touchstart', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  startTouchMode();
+}, { passive: false });
+
+// The most reliable way to know a real touchscreen is in use is a real touch event —
+// so tapping the main start button always wins over any device-detection heuristic.
+// This fires and takes over before the browser's synthetic "click" would, so it never
+// falls through to the desktop pointer-lock path on an actual touchscreen tap.
+startBtn.addEventListener('touchstart', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  startTouchMode();
+}, { passive: false });
+
+// If the browser doesn't actually support pointer lock (common on mobile browsers
+// that slipped past the isMobile check above), fall back to touch controls automatically
+// instead of leaving the player stuck on a menu that does nothing when tapped.
+document.addEventListener('pointerlockerror', () => {
+  if (!gameActive) startTouchMode();
+});
+
+blocker.addEventListener('click', (e) => {
+  if (e.target.closest('#mode-row')) return; // mode buttons handle their own click
+  if (e.target.closest('#touch-force-btn')) return; // handled above
+  if (isMobile) {
+    startTouchMode();
+  } else {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  if (isMobile) return;
+  locked = document.pointerLockElement === renderer.domElement;
+  gameActive = locked;
+  setUIVisible(locked);
+});
+
+let yaw = 0, pitch = 0;
+let sensMult = 1;
+const BASE_MOUSE_SENS = 0.0022;
+document.addEventListener('mousemove', (e) => {
+  if (!locked) return;
+  const s = BASE_MOUSE_SENS * sensMult;
+  yaw   -= e.movementX * s;
+  pitch -= e.movementY * s;
+  pitch = Math.max(-Math.PI/2 + 0.01, Math.min(Math.PI/2 - 0.01, pitch));
+  yawObject.rotation.y = yaw;
+  pitchObject.rotation.x = pitch;
+});
+
+// ---------- Touch look control (drag on canvas) ----------
+const lookTouch = { id: null, x: 0, y: 0 };
+const BASE_TOUCH_LOOK_SENS = 0.0055;
+
+function applyLookDelta(dx, dy) {
+  const s = BASE_TOUCH_LOOK_SENS * sensMult;
+  yaw   -= dx * s;
+  pitch -= dy * s;
+  pitch = Math.max(-Math.PI/2 + 0.01, Math.min(Math.PI/2 - 0.01, pitch));
+  yawObject.rotation.y = yaw;
+  pitchObject.rotation.x = pitch;
+}
+
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (!gameActive) return;
+  if (lookTouch.id === null) {
+    const t0 = e.changedTouches[0];
+    lookTouch.id = t0.identifier;
+    lookTouch.x = t0.clientX;
+    lookTouch.y = t0.clientY;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+  for (const t0 of e.changedTouches) {
+    if (t0.identifier === lookTouch.id) {
+      const dx = t0.clientX - lookTouch.x;
+      const dy = t0.clientY - lookTouch.y;
+      applyLookDelta(dx, dy);
+      lookTouch.x = t0.clientX;
+      lookTouch.y = t0.clientY;
+    }
+  }
+  e.preventDefault();
+}, { passive: false });
+
+function releaseLookTouch(e) {
+  for (const t0 of e.changedTouches) {
+    if (t0.identifier === lookTouch.id) lookTouch.id = null;
+  }
+}
+renderer.domElement.addEventListener('touchend', releaseLookTouch);
+renderer.domElement.addEventListener('touchcancel', releaseLookTouch);
+
+document.addEventListener('keydown', (e) => {
+  switch(e.code) {
+    case 'KeyW': move.forward = true; break;
+    case 'KeyS': move.back = true; break;
+    case 'KeyA': move.left = true; break;
+    case 'KeyD': move.right = true; break;
+    case 'Space': move.up = true; e.preventDefault(); break;
+    case 'ShiftLeft': case 'ShiftRight': move.down = true; break;
+    case 'KeyF': toggleFlying(); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4':
+    case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
+      selectType(parseInt(e.code.replace('Digit',''),10) - 1);
+      break;
+    case 'Digit0':
+      selectType(9);
+      break;
+    case 'BracketRight':
+      selectType((selectedType + 1) % BLOCK_TYPES.length);
+      break;
+    case 'BracketLeft':
+      selectType((selectedType - 1 + BLOCK_TYPES.length) % BLOCK_TYPES.length);
+      break;
+  }
+});
+document.addEventListener('keyup', (e) => {
+  switch(e.code) {
+    case 'KeyW': move.forward = false; break;
+    case 'KeyS': move.back = false; break;
+    case 'KeyA': move.left = false; break;
+    case 'KeyD': move.right = false; break;
+    case 'Space': move.up = false; break;
+    case 'ShiftLeft': case 'ShiftRight': move.down = false; break;
+  }
+});
+
+// ---------- Palette UI ----------
+function buildPalette() {
+  paletteEl.innerHTML = '';
+  const names = t('blockNames');
+  BLOCK_TYPES.forEach((bt, i) => {
+    const el = document.createElement('div');
+    el.className = 'slot' + (i === selectedType ? ' selected' : '');
+    el.style.background = '#' + bt.swatchColor.toString(16).padStart(6,'0');
+    el.title = names[i] || bt.name;
+    const k = document.createElement('div');
+    k.className = 'key';
+    k.textContent = (i+1);
+    el.appendChild(k);
+    el.addEventListener('click', () => selectType(i));
+    paletteEl.appendChild(el);
+  });
+}
+function selectType(i) {
+  selectedType = i;
+  buildPalette();
+}
+
+// ---------- Virtual joystick (mobile movement) ----------
+(function setupJoystick() {
+  let joyId = null;
+  let baseRect = null;
+  const RADIUS = 58;
+  const DEADZONE = 0.25;
+
+  function resetStick() {
+    joyStick.style.transform = 'translate(0px, 0px)';
+    move.forward = move.back = move.left = move.right = false;
+  }
+
+  function updateFromDelta(dx, dy) {
+    const dist = Math.min(RADIUS, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+    const nx = Math.cos(angle) * dist;
+    const ny = Math.sin(angle) * dist;
+    joyStick.style.transform = `translate(${nx}px, ${ny}px)`;
+
+    const mag = dist / RADIUS;
+    if (mag < DEADZONE) {
+      move.forward = move.back = move.left = move.right = false;
+      return;
+    }
+    move.forward = ny < -RADIUS * DEADZONE * 0.6;
+    move.back    = ny >  RADIUS * DEADZONE * 0.6;
+    move.left    = nx < -RADIUS * DEADZONE * 0.6;
+    move.right   = nx >  RADIUS * DEADZONE * 0.6;
+  }
+
+  joyZone.addEventListener('touchstart', (e) => {
+    if (joyId !== null) return;
+    const t0 = e.changedTouches[0];
+    joyId = t0.identifier;
+    baseRect = joyZone.getBoundingClientRect();
+    e.preventDefault();
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', (e) => {
+    for (const t0 of e.changedTouches) {
+      if (t0.identifier === joyId) {
+        const cx = baseRect.left + baseRect.width/2;
+        const cy = baseRect.top + baseRect.height/2;
+        updateFromDelta(t0.clientX - cx, t0.clientY - cy);
+      }
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  function release(e) {
+    for (const t0 of e.changedTouches) {
+      if (t0.identifier === joyId) {
+        joyId = null;
+        resetStick();
+      }
+    }
+  }
+  joyZone.addEventListener('touchend', release);
+  joyZone.addEventListener('touchcancel', release);
+})();
+
+// ---------- Up / down fly buttons ----------
+function bindHoldButton(el, onFlag) {
+  el.addEventListener('touchstart', (e) => { onFlag(true); e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchend', (e) => { onFlag(false); e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchcancel', (e) => { onFlag(false); e.preventDefault(); }, { passive: false });
+}
+bindHoldButton(btnUp, (v) => move.up = v);
+bindHoldButton(btnDown, (v) => move.down = v);
+
+flyIndicator.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleFlying();
+});
+
+function exitToMenu() {
+  if (!isMobile && locked) {
+    document.exitPointerLock();
+    return;
+  }
+  gameActive = false;
+  move.forward = move.back = move.left = move.right = move.up = move.down = false;
+  setUIVisible(false);
+}
+menuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  exitToMenu();
+});
+
+// ---------- Raycasting for break/place ----------
+const raycaster = new THREE.Raycaster();
+const CROSSHAIR_NDC = new THREE.Vector2(0, 0); // reused every frame — avoids a fresh allocation per raycast
+const REACH = 7;
+
+// Only chunks within reach of the player can possibly be hit, so instead of raycasting
+// against every chunk the world has ever generated (which only grows as you explore —
+// this was the main source of lag that got worse the longer you played), we gather just
+// the handful of nearby chunk groups each time. Doors/stairs are individual meshes
+// living directly under blockGroup and are always few in practice,
+// so they're cheap to always include.
+const raycastCandidates = []; // reused array — avoids a fresh allocation every frame
+function collectRaycastCandidates(px, pz) {
+  raycastCandidates.length = 0;
+  const radiusChunks = Math.ceil(REACH / CHUNK_SIZE) + 1;
+  const [pcx, pcz] = chunkCoordOf(px, pz);
+  for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
+    for (let dz = -radiusChunks; dz <= radiusChunks; dz++) {
+      const c = chunks.get((pcx+dx)+','+(pcz+dz));
+      if (c) raycastCandidates.push(c.group);
+    }
+  }
+  const seenDoor = new Set();
+  blocks.forEach((mesh) => { if (!seenDoor.has(mesh)) { seenDoor.add(mesh); raycastCandidates.push(mesh); } });
+  return raycastCandidates;
+}
+
+function getTargetedBlock() {
+  raycaster.setFromCamera(CROSSHAIR_NDC, camera);
+  const candidates = collectRaycastCandidates(yawObject.position.x, yawObject.position.z);
+  const hits = raycaster.intersectObjects(candidates, true); // recursive: chunk meshes live inside per-chunk groups
+  if (hits.length === 0 || hits[0].distance > REACH) return null;
+  return hits[0];
+}
+
+// A hit can land on an individual mesh (a door or stair, which still carry x/y/z in
+// userData) or on a merged chunk mesh (which has no per-block data) — for the latter we
+// recover which block was hit from the exact hit point and face normal.
+function resolveHitBlock(hit) {
+  const ud = hit.object.userData;
+  if (ud && ud.x !== undefined) {
+    return { x: ud.x, y: ud.y, z: ud.z, isDoor: !!ud.isDoor, type: ud.type };
+  }
+  const n = hit.face.normal;
+  const p = hit.point.clone().addScaledVector(n, -0.5);
+  const bx = Math.round(p.x), by = Math.round(p.y), bz = Math.round(p.z);
+  return { x: bx, y: by, z: bz, isDoor: false, type: blockData.get(key(bx,by,bz)) };
+}
+
+function doBreak() {
+  if (isDead) return;
+  const hit = getTargetedBlock();
+  if (!hit) return;
+  const b = resolveHitBlock(hit);
+  if (b.isDoor) {
+    removeDoor(b.x, b.y, b.z);
+    return;
+  }
+  if (BLOCK_TYPES[b.type] && BLOCK_TYPES[b.type].isStair) {
+    removeIndividualMesh(b.x, b.y, b.z);
+    return;
+  }
+  removeBlock(b.x, b.y, b.z);
+}
+
+function doPlace() {
+  if (isDead) return;
+  const hit = getTargetedBlock();
+  if (!hit) return;
+  const b = resolveHitBlock(hit);
+
+  // Right-click on an existing door interacts with it (open/close) instead of placing.
+  if (b.isDoor) {
+    toggleDoor(hit.object);
+    return;
+  }
+
+  const n = hit.face.normal;
+  const nx = b.x + Math.round(n.x);
+  const ny = b.y + Math.round(n.y);
+  const nz = b.z + Math.round(n.z);
+  const px = Math.round(yawObject.position.x);
+  const py = Math.round(yawObject.position.y);
+  const pz = Math.round(yawObject.position.z);
+  if (nx===px && (ny===py || ny===py-1) && nz===pz) return; // don't place inside the player
+  if (!inWorldBounds(nx, nz)) return; // can't build past the world border
+
+  if (BLOCK_TYPES[selectedType].isDoor) {
+    placeDoor(nx, ny, nz, yaw);
+  } else if (BLOCK_TYPES[selectedType].isStair) {
+    addStair(nx, ny, nz, selectedType, yaw);
+  } else {
+    addBlock(nx, ny, nz, selectedType);
+  }
+}
+
+document.addEventListener('mousedown', (e) => {
+  if (!gameActive || isMobile) return;
+  if (e.button === 0) doBreak();
+  else if (e.button === 2) doPlace();
+});
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('wheel', (e) => {
+  if (!gameActive || isMobile) return;
+  e.preventDefault();
+  const dir = e.deltaY > 0 ? 1 : -1;
+  selectType((selectedType + dir + BLOCK_TYPES.length) % BLOCK_TYPES.length);
+}, { passive: false });
+
+btnBreak.addEventListener('touchstart', (e) => { doBreak(); e.preventDefault(); }, { passive: false });
+btnPlace.addEventListener('touchstart', (e) => { doPlace(); e.preventDefault(); }, { passive: false });
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') document.exitPointerLock();
+});
+
+// ---------- Animation loop ----------
+const clock = new THREE.Clock();
+const BASE_SPEED = 9;
+let speedMult = 1;
+const EYE_OFFSET = 1.5;       // eye height above feet
+const PLAYER_HEIGHT = 1.6;    // feet to head
+const PLAYER_RADIUS = 0.28;
+const CACTUS_CHECK_OFFSETS = [[0,0],[PLAYER_RADIUS,0],[-PLAYER_RADIUS,0],[0,PLAYER_RADIUS],[0,-PLAYER_RADIUS]];
+const GRAVITY = 22;
+const JUMP_SPEED = 7.2;
+const MAX_FALL_SPEED = 30;
+const VOID_FLOOR = -25;       // safety net so turning off flight over a hole doesn't fall forever
+const STAIR_CLIMB_SPEED = 4.6;
+
+let flying = true;
+let velY = 0;
+let onGround = false;
+let fallStartY = null; // tracks the highest feetY since the player left the ground, for fall damage
+let cactusCooldown = 0;
+
+// ---------- Game mode (creative / survival) ----------
+let gameMode = 'creative';
+const MAX_HEALTH = 20; // 10 hearts, 2 HP each — matches the classic block-game convention
+let health = MAX_HEALTH;
+let isDead = false;
+
+const healthBarEl = document.getElementById('health-bar');
+function renderHealthBar() {
+  let html = '';
+  for (let i = 0; i < MAX_HEALTH; i += 2) {
+    html += `<span class="heart${i < health ? '' : ' empty'}">❤</span>`;
+  }
+  healthBarEl.innerHTML = html;
+}
+function damagePlayer(amount) {
+  if (gameMode !== 'survival' || isDead) return;
+  health = Math.max(0, health - amount);
+  renderHealthBar();
+  if (health <= 0) killPlayer();
+}
+function healPlayer(amount) {
+  health = Math.min(MAX_HEALTH, health + amount);
+  renderHealthBar();
+}
+function killPlayer() {
+  if (isDead) return;
+  isDead = true;
+  gameActive = false;
+  move.forward = move.back = move.left = move.right = move.up = move.down = false;
+  document.getElementById('death-title').textContent = t('deathTitle');
+  document.getElementById('respawn-btn').textContent = t('respawnBtn');
+  document.getElementById('death-overlay').style.display = 'flex';
+  if (!isMobile && locked) document.exitPointerLock();
+}
+function respawnPlayer() {
+  isDead = false;
+  health = MAX_HEALTH;
+  renderHealthBar();
+  respawnAtSpawnPoint();
+  velY = 0; fallStartY = null;
+  document.getElementById('death-overlay').style.display = 'none';
+  if (!isMobile) {
+    renderer.domElement.requestPointerLock();
+  } else {
+    gameActive = true;
+    setUIVisible(true);
+  }
+}
+document.getElementById('respawn-btn').addEventListener('click', (e) => { e.stopPropagation(); respawnPlayer(); });
+
+
+function isSolid(x, y, z) {
+  const k = key(Math.round(x), Math.round(y), Math.round(z));
+  if (blockData.has(k)) return true;
+  const mesh = blocks.get(k);
+  if (!mesh) return false;
+  if (mesh.userData.isDoor) return !mesh.userData.open; // an open door no longer blocks the way through
+  return true; // stairs (and anything else in `blocks`) stay solid — climbing them is handled separately
+}
+
+function horizontalBlocked(x, feetY, z) {
+  const offsets = [[0,0],[PLAYER_RADIUS,0],[-PLAYER_RADIUS,0],[0,PLAYER_RADIUS],[0,-PLAYER_RADIUS]];
+  const heights = [feetY + 0.1, feetY + PLAYER_HEIGHT * 0.5, feetY + PLAYER_HEIGHT - 0.1];
+  for (const [ox, oz] of offsets) {
+    for (const h of heights) {
+      // Stair blocks never wall the player off horizontally — climbing past them is handled separately below.
+      if (isSolid(x + ox, h, z + oz) && !isStairCell(x + ox, h, z + oz)) return true;
+    }
+  }
+  return false;
+}
+
+function updateFlyIndicator() {
+  flyIndicator.textContent = flying ? t('flyOn') : t('flyOff');
+  flyIndicator.classList.toggle('active', flying);
+}
+function setFlying(v) {
+  flying = v;
+  velY = 0;
+  updateFlyIndicator();
+}
+function toggleFlying() {
+  if (gameMode === 'survival') return; // no flight in survival mode
+  setFlying(!flying);
+}
+
+const _moveForward = new THREE.Vector3();
+const _moveRight = new THREE.Vector3();
+const _moveDir = new THREE.Vector3();
+function updateMovement(dt) {
+  const curSpeed = BASE_SPEED * speedMult;
+  const forward = _moveForward.set(Math.sin(yaw), 0, Math.cos(yaw)); // +z is "forward" reference below
+  const right = _moveRight.set(Math.sin(yaw + Math.PI/2), 0, Math.cos(yaw + Math.PI/2));
+
+  const dir = _moveDir.set(0, 0, 0);
+  if (move.forward) dir.sub(forward);
+  if (move.back) dir.add(forward);
+  if (move.left) dir.sub(right);
+  if (move.right) dir.add(right);
+  if (dir.lengthSq() > 0) dir.normalize().multiplyScalar(curSpeed * dt);
+
+  let x = yawObject.position.x;
+  let z = yawObject.position.z;
+  let feetY = yawObject.position.y - EYE_OFFSET;
+
+  // Horizontal movement, resolved per axis so the player slides along walls instead of clipping through them
+  if (dir.x !== 0 && !horizontalBlocked(x + dir.x, feetY, z)) x += dir.x;
+  if (dir.z !== 0 && !horizontalBlocked(x, feetY, z + dir.z)) z += dir.z;
+
+  // Keep the player inside the 10000 x 10000 world border
+  const BORDER_MARGIN = 0.4;
+  x = Math.max(-WORLD_HALF + BORDER_MARGIN, Math.min(WORLD_HALF - BORDER_MARGIN, x));
+  z = Math.max(-WORLD_HALF + BORDER_MARGIN, Math.min(WORLD_HALF - BORDER_MARGIN, z));
+
+  if (flying) {
+    let dy = 0;
+    if (move.up) dy += curSpeed * dt;
+    if (move.down) dy -= curSpeed * dt;
+    if (dy !== 0) {
+      const newFeetY = feetY + dy;
+      const checkY = dy > 0 ? newFeetY + PLAYER_HEIGHT : newFeetY;
+      if (!isSolid(x, checkY, z)) feetY = newFeetY;
+    }
+    velY = 0;
+    onGround = false;
+    fallStartY = null;
+  } else {
+    // Stair auto-climb: walking into a Merdiven block smoothly raises the player instead of blocking them
+    if (isStairCell(x, feetY + 0.15, z) && !isSolid(x, feetY + 1.05, z)) {
+      feetY += STAIR_CLIMB_SPEED * dt;
+      velY = 0;
+      onGround = true;
+    }
+
+    if (onGround && move.up) {
+      velY = JUMP_SPEED;
+      onGround = false;
+      fallStartY = null;
+    }
+    velY -= GRAVITY * dt;
+    if (velY < -MAX_FALL_SPEED) velY = -MAX_FALL_SPEED;
+    const newFeetY = feetY + velY * dt;
+
+    if (velY < 0 && fallStartY === null) fallStartY = feetY; // just started falling — remember the top
+
+    if (velY <= 0) {
+      if (newFeetY <= VOID_FLOOR) {
+        feetY = VOID_FLOOR; velY = 0; onGround = true;
+        if (gameMode === 'survival') damagePlayer(MAX_HEALTH); // falling into the void is fatal in survival
+        fallStartY = null;
+      } else if (isSolid(x, newFeetY, z)) {
+        feetY = Math.round(newFeetY) + 0.5;
+        velY = 0;
+        onGround = true;
+        if (fallStartY !== null) {
+          const fallDist = fallStartY - feetY;
+          if (fallDist > 3) damagePlayer(Math.floor(fallDist - 3) * 2); // classic block-game fall-damage curve
+          fallStartY = null;
+        }
+      } else {
+        feetY = newFeetY;
+        onGround = false;
+      }
+    } else {
+      if (isSolid(x, newFeetY + PLAYER_HEIGHT, z)) {
+        velY = 0; // bonk head on ceiling
+      } else {
+        feetY = newFeetY;
+        onGround = false;
+      }
+    }
+  }
+
+  // Touching a cactus costs health in survival mode (a light, cooldown-gated tick, like Minecraft)
+  cactusCooldown -= dt;
+  if (gameMode === 'survival' && cactusCooldown <= 0) {
+    for (const [ox, oz] of CACTUS_CHECK_OFFSETS) {
+      if (blockData.get(key(Math.round(x+ox), Math.round(feetY+0.5), Math.round(z+oz))) === CACTUS_IDX) {
+        damagePlayer(2);
+        cactusCooldown = 0.5;
+        break;
+      }
+    }
+  }
+
+  yawObject.position.set(x, feetY + EYE_OFFSET, z);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (gameActive) updateMovement(dt);
+
+  if (gameActive) maybeEnsureNearbyTerrain();
+  processTerrainQueue();
+  processDirtyChunks();
+  updateChunkVisibility();
+
+  const hit = getTargetedBlock();
+  if (hit) {
+    highlightMesh.visible = true;
+    if (hit.object.userData.isDoor) {
+      highlightMesh.position.copy(hit.object.position);
+      highlightMesh.rotation.copy(hit.object.rotation);
+      highlightMesh.scale.set(1.0, 2.0, 0.22);
+    } else {
+      const b = resolveHitBlock(hit);
+      highlightMesh.position.set(b.x, b.y, b.z);
+      highlightMesh.rotation.set(0, 0, 0);
+      highlightMesh.scale.set(1.04, 1.04, 1.04);
+    }
+  } else {
+    highlightMesh.visible = false;
+  }
+
+  if (gameActive && hit && hit.object.userData.isDoor && hit.object.userData.open) {
+    doorLabel.style.display = 'block';
+  } else {
+    doorLabel.style.display = 'none';
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ---------- Graphics quality presets ----------
+const QUALITY_PRESETS = {
+  good: { pixelRatioCap: 1,   fogNear: 18, fogFar: 46,  ambient: 0.65, sun: 0.7,  renderDist: 28 },
+  nice: { pixelRatioCap: 1.5, fogNear: 30, fogFar: 82,  ambient: 0.68, sun: 0.75, renderDist: 48 },
+  best: { pixelRatioCap: 2,   fogNear: 40, fogFar: 110, ambient: 0.72, sun: 0.8,  renderDist: 90 }
+};
+let currentQuality = isMobile ? 'good' : 'nice'; // lighter default on touch devices, which usually have weaker GPUs
+function applyQuality(q) {
+  const p = QUALITY_PRESETS[q] || QUALITY_PRESETS.nice;
+  currentQuality = q;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, p.pixelRatioCap));
+  scene.fog.near = p.fogNear;
+  scene.fog.far = p.fogFar;
+  ambientLight.intensity = p.ambient;
+  sun.intensity = p.sun;
+  renderDistance = p.renderDist;
+  document.querySelectorAll('#quality-options button').forEach(b => b.classList.toggle('active', b.dataset.q === q));
+}
+
+// ---------- Settings panel wiring ----------
+const settingsOverlay = document.getElementById('settings-overlay');
+const settingsClose = document.getElementById('settings-close');
+const settingsTitle = document.getElementById('settings-title');
+const tabGraphics = document.getElementById('tab-graphics');
+const tabGameplay = document.getElementById('tab-gameplay');
+const tabLanguage = document.getElementById('tab-language');
+const panelGraphics = document.getElementById('panel-graphics');
+const panelGameplay = document.getElementById('panel-gameplay');
+const panelLanguage = document.getElementById('panel-language');
+const labelQuality = document.getElementById('label-quality');
+const labelSensText = document.getElementById('label-sens-text');
+const labelSpeedText = document.getElementById('label-speed-text');
+const sensVal = document.getElementById('sens-val');
+const speedVal = document.getElementById('speed-val');
+const sensSlider = document.getElementById('sens-slider');
+const speedSlider = document.getElementById('speed-slider');
+const qualityOptions = document.getElementById('quality-options');
+const langOptions = document.getElementById('lang-options');
+
+function openSettings() { settingsOverlay.style.display = 'flex'; }
+function closeSettings() { settingsOverlay.style.display = 'none'; }
+settingsClose.addEventListener('click', (e) => { e.stopPropagation(); closeSettings(); });
+settingsOverlay.addEventListener('click', (e) => { if (e.target === settingsOverlay) closeSettings(); });
+
+function switchTab(name) {
+  [tabGraphics, tabGameplay, tabLanguage].forEach(el => el.classList.remove('active'));
+  [panelGraphics, panelGameplay, panelLanguage].forEach(el => el.style.display = 'none');
+  if (name === 'graphics') { tabGraphics.classList.add('active'); panelGraphics.style.display = 'block'; }
+  else if (name === 'gameplay') { tabGameplay.classList.add('active'); panelGameplay.style.display = 'block'; }
+  else { tabLanguage.classList.add('active'); panelLanguage.style.display = 'block'; }
+}
+[tabGraphics, tabGameplay, tabLanguage].forEach(el => {
+  el.addEventListener('click', (e) => { e.stopPropagation(); switchTab(el.dataset.tab); });
+});
+
+qualityOptions.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', (e) => { e.stopPropagation(); applyQuality(btn.dataset.q); });
+});
+
+sensSlider.addEventListener('input', (e) => {
+  e.stopPropagation();
+  sensMult = parseFloat(sensSlider.value);
+  sensVal.textContent = sensMult.toFixed(1) + 'x';
+});
+speedSlider.addEventListener('input', (e) => {
+  e.stopPropagation();
+  speedMult = parseFloat(speedSlider.value);
+  speedVal.textContent = speedMult.toFixed(1) + 'x';
+});
+
+function buildLangOptions() {
+  langOptions.innerHTML = '';
+  Object.keys(LANG_LABELS).forEach(loc => {
+    const b = document.createElement('button');
+    b.textContent = LANG_LABELS[loc];
+    b.className = (loc === currentLocale) ? 'active' : '';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentLocale = loc;
+      refreshLocaleTexts();
+      buildLangOptions();
+    });
+    langOptions.appendChild(b);
+  });
+}
+
+function refreshSettingsTexts() {
+  settingsTitle.textContent = t('settingsTitle');
+  tabGraphics.textContent = t('tabGraphics');
+  tabGameplay.textContent = t('tabGameplay');
+  tabLanguage.textContent = t('tabLanguage');
+  labelQuality.textContent = t('quality');
+  labelSensText.textContent = t('lookSens');
+  labelSpeedText.textContent = t('walkSpeed');
+  sensVal.textContent = sensMult.toFixed(1) + 'x';
+  speedVal.textContent = speedMult.toFixed(1) + 'x';
+  settingsClose.textContent = t('close');
+  const qBtns = qualityOptions.querySelectorAll('button');
+  const qKeys = ['good','nice','best'];
+  qBtns.forEach((b, i) => { b.textContent = t(['qGood','qNice','qBest'][i]); b.dataset.q = qKeys[i]; b.classList.toggle('active', qKeys[i] === currentQuality); });
+  buildLangOptions();
+}
+
+// ---------- Init ----------
+const SPAWN_X = 0, SPAWN_Z = 14;
+function respawnAtSpawnPoint() {
+  const groundFeetY = terrainHeightAt(SPAWN_X, SPAWN_Z) + 0.5;
+  yawObject.position.set(SPAWN_X, groundFeetY + EYE_OFFSET, SPAWN_Z);
+}
+respawnAtSpawnPoint(); // place the player right on the ground instead of a hardcoded height, so spawning never triggers fall damage
+buildPalette();
+updateFlyIndicator();
+applyQuality(currentQuality);
+refreshLocaleTexts();
+animate();
+
+})();
+</script>
+</body>
+</html>
